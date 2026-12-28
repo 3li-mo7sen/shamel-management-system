@@ -42,7 +42,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     t,
     logout,
     changeOwnPassword,
-    toasts,
     students,
     leavePermits,
     mealBookings,
@@ -402,28 +401,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </div>
       )}
 
-      <div
-        className={`fixed bottom-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] ${
-          lang === "ar" ? "left-5" : "right-5"
-        }`}
-      >
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${
-              toast.tone === "success"
-                ? "bg-emerald-900 text-white"
-                : toast.tone === "error"
-                ? "bg-red-900 text-white"
-                : toast.tone === "warning"
-                ? "bg-amber-900 text-white"
-                : "bg-[#1a234e] text-white"
-            }`}
-          >
-            {t(toast.text)}
-          </div>
-        ))}
-      </div>
+      {/* Toast overlay is mounted globally in App.tsx */}
     </div>
   );
 };

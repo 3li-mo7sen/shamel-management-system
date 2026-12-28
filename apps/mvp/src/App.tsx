@@ -78,10 +78,40 @@ const ShamelRouter: React.FC = () => {
   return <Layout>{renderView()}</Layout>;
 };
 
+const ToastOverlay: React.FC = () => {
+  const { toasts, lang, t } = useShamel();
+  if (toasts.length === 0) return null;
+  return (
+    <div
+      className={`fixed bottom-5 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] ${
+        lang === "ar" ? "left-5" : "right-5"
+      }`}
+    >
+      {toasts.map((toast) => (
+        <div
+          key={toast.id}
+          className={`px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${
+            toast.tone === "success"
+              ? "bg-emerald-900 text-white"
+              : toast.tone === "error"
+              ? "bg-red-900 text-white"
+              : toast.tone === "warning"
+              ? "bg-amber-900 text-white"
+              : "bg-[#1a234e] text-white"
+          }`}
+        >
+          {t(toast.text)}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export function App() {
   return (
     <ShamelProvider>
       <ShamelRouter />
+      <ToastOverlay />
     </ShamelProvider>
   );
 }

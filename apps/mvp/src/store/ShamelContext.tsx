@@ -366,10 +366,11 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const loginWithCredentials = (identifier: string, password: string): boolean => {
     const clean = identifier.trim().toLowerCase();
     const pwdHash = hashPassword(password);
+    const trimmedHash = hashPassword(password.trim());
     const matched = state.users.find(
       (u) =>
         (u.email.toLowerCase() === clean || u.usernameOrNid.toLowerCase() === clean) &&
-        u.passwordHash === pwdHash
+        (u.passwordHash === pwdHash || u.passwordHash === trimmedHash)
     );
     if (!matched) {
       pushToast("error", {

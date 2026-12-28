@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CheckCircle2, FilePlus2, Search, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, FilePlus2, Search, Upload, X } from "lucide-react";
 import { ShamelBrandBar } from "../components/LuxorLogo";
 import { useShamel } from "../store/ShamelContext";
 import { compressImageFile } from "../utils/imageUpload";
@@ -20,6 +20,8 @@ export const LoginView: React.FC = () => {
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState("");
 
   // Admission Inquiry Modal (FR-08)
   const [inquiryOpen, setInquiryOpen] = useState(false);
@@ -56,8 +58,21 @@ export const LoginView: React.FC = () => {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!identifier.trim() || !password) return;
-    loginWithCredentials(identifier, password);
+    setLoginError("");
+    if (!identifier.trim() || !password) {
+      setLoginError(
+        lang === "ar" ? "يرجى إدخال البريد الإلكتروني وكلمة المرور." : "Please enter your email/ID and password."
+      );
+      return;
+    }
+    const ok = loginWithCredentials(identifier, password);
+    if (!ok) {
+      setLoginError(
+        lang === "ar"
+          ? "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+          : "Invalid email/ID or password."
+      );
+    }
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -152,6 +167,13 @@ export const LoginView: React.FC = () => {
           </h2>
 
           <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            {loginError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 {lang === "ar" ? "البريد الإلكتروني أو الرقم القومي" : "Email or National ID"}
@@ -160,8 +182,15 @@ export const LoginView: React.FC = () => {
                 type="text"
                 required
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                inputMode="email"
                 value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
+                onChange={(e) => {
+                  setIdentifier(e.target.value);
+                  if (loginError) setLoginError("");
+                }}
                 placeholder={lang === "ar" ? "أدخل البريد أو الرقم القومي" : "Enter your email or ID"}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e9f2] text-sm focus:outline-none focus:ring-2 focus:ring-[#1a234e]/20 focus:border-[#1a234e]"
               />
@@ -171,15 +200,35 @@ export const LoginView: React.FC = () => {
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 {lang === "ar" ? "كلمة المرور" : "Password"}
               </label>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e9f2] text-sm focus:outline-none focus:ring-2 focus:ring-[#1a234e]/20 focus:border-[#1a234e]"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (loginError) setLoginError("");
+                  }}
+                  placeholder="••••••••"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border border-[#e5e9f2] text-sm focus:outline-none focus:ring-2 focus:ring-[#1a234e]/20 focus:border-[#1a234e] ${
+                    lang === "ar" ? "pl-10" : "pr-10"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className={`absolute top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer ${
+                    lang === "ar" ? "left-2" : "right-2"
+                  }`}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <button
