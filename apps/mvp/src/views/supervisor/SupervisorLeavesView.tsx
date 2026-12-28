@@ -3,8 +3,12 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import { useShamel } from "../../store/ShamelContext";
 
 export const SupervisorLeavesView: React.FC = () => {
-  const { students, leavePermits, violations, lang, t, reviewLeavePermit } = useShamel();
+  const { currentUser, students, leavePermits, violations, lang, t, reviewLeavePermit } = useShamel();
   const [tab, setTab] = useState<"leaves" | "violations">("leaves");
+  const bldId = currentUser?.assignedBuildingId;
+
+  const filteredLeaves = bldId ? leavePermits.filter((p) => p.buildingId === bldId) : leavePermits;
+  const filteredViolations = bldId ? violations.filter((v) => v.buildingId === bldId) : violations;
 
   return (
     <div className="space-y-5">
@@ -31,64 +35,76 @@ export const SupervisorLeavesView: React.FC = () => {
 
       {tab === "leaves" ? (
         <div className="bg-white rounded-2xl border border-[#e5e9f2] divide-y divide-slate-100">
-          {leavePermits.map((p) => {
-            const stu = students.find((s) => s.id === p.studentId);
-            return (
-              <div key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{stu ? t(stu.fullName) : p.studentId}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {p.startDate} → {p.endDate} · {t(p.reason)}
+          {filteredLeaves.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-400">
+              {lang === "ar" ? "لا توجد طلبات إجازة" : "No leave requests"}
+            </div>
+          ) : (
+            filteredLeaves.map((p) => {
+              const stu = students.find((s) => s.id === p.studentId);
+              return (
+                <div key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{stu ? t(stu.fullName) : p.studentId}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {p.startDate} → {p.endDate} · {t(p.reason)}
+                    </div>
                   </div>
+                  {p.status === "Pending" ? (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => reviewLeavePermit(p.id, "Approved")}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {lang === "ar" ? "قبول" : "Approve"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => reviewLeavePermit(p.id, "Rejected")}
+                        className="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        {lang === "ar" ? "رفض" : "Reject"}
+                      </button>
+                    </div>
+                  ) : (
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold ${
+                        p.status === "Approved" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {p.status}
+                    </span>
+                  )}
                 </div>
-                {p.status === "Pending" ? (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => reviewLeavePermit(p.id, "Approved")}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {lang === "ar" ? "قبول" : "Approve"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => reviewLeavePermit(p.id, "Rejected")}
-                      className="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      {lang === "ar" ? "رفض" : "Reject"}
-                    </button>
-                  </div>
-                ) : (
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-bold ${
-                      p.status === "Approved" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-                    }`}
-                  >
-                    {p.status}
-                  </span>
-                )}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-[#e5e9f2] divide-y divide-slate-100">
-          {violations.map((v) => {
-            const stu = students.find((s) => s.id === v.studentId);
-            return (
-              <div key={v.id} className="p-4 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-slate-900">{stu ? t(stu.fullName) : v.studentId}</div>
-                  <div className="text-xs text-slate-400 font-mono mt-0.5">{v.date}</div>
+          {filteredViolations.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-400">
+              {lang === "ar" ? "لا توجد مخالفات مسجلة" : "No violations logged"}
+            </div>
+          ) : (
+            filteredViolations.map((v) => {
+              const stu = students.find((s) => s.id === v.studentId);
+              return (
+                <div key={v.id} className="p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{stu ? t(stu.fullName) : v.studentId}</div>
+                    <div className="text-xs text-slate-400 font-mono mt-0.5">{v.date}</div>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-bold">
+                    −{v.forfeitedPoints} pts
+                  </span>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-bold">
-                  −{v.forfeitedPoints} pts
-                </span>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       )}
     </div>

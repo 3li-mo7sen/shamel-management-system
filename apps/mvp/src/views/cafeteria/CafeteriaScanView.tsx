@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { CheckCircle2, QrCode, ShieldAlert } from "lucide-react";
+import { QrCameraScanner } from "../../components/QrCameraScanner";
 import { useShamel } from "../../store/ShamelContext";
 import type { DailyMealBooking, StudentProfile } from "../../types/shamel";
 
 export const CafeteriaScanView: React.FC = () => {
-  const { mealBookings, students, menuComponents, lang, t, serveMealByCode } = useShamel();
+  const { mealBookings, menuComponents, lang, t, serveMealByCode } = useShamel();
 
   const confirmed = mealBookings.filter((b) => b.status === "Confirmed");
   const consumed = mealBookings.filter((b) => b.status === "Consumed");
@@ -12,7 +13,7 @@ export const CafeteriaScanView: React.FC = () => {
     (b) => b.status === "Cancelled_Excused" || b.status === "Cancelled_Violation"
   );
 
-  const [codeInput, setCodeInput] = useState(confirmed[0]?.qrToken ?? "");
+  const [codeInput, setCodeInput] = useState("");
   const [result, setResult] = useState<{
     ok: boolean;
     booking?: DailyMealBooking;
@@ -23,12 +24,13 @@ export const CafeteriaScanView: React.FC = () => {
   const handleScan = (code?: string) => {
     const val = code ?? codeInput;
     if (!val.trim()) return;
-    setResult(serveMealByCode(val));
+    const res = serveMealByCode(val);
+    setResult(res);
+    if (res.ok) setCodeInput("");
   };
 
   return (
     <div className="space-y-5">
-      {/* 3 Compact Counters */}
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-white rounded-2xl border border-[#e5e9f2] p-4">
           <div className="text-xs text-slate-500">{lang === "ar" ? "متبقي" : "Remaining"}</div>
@@ -44,87 +46,37 @@ export const CafeteriaScanView: React.FC = () => {
         </div>
       </div>
 
-      {/* POS Split Workspace */}
+      {/* Real POS Camera Scanner + Backup Code Input (Zero Fake Student Shortcut Buttons) */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
-        {/* Left: Input + Queue */}
         <div className="lg:col-span-3 bg-white rounded-2xl border border-[#e5e9f2] p-5 space-y-4">
-          <div className="flex gap-2">
+          <QrCameraScanner lang={lang} onScan={(code) => handleScan(code)} />
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleScan();
+            }}
+            className="flex gap-2"
+          >
             <div className="flex-1 relative">
               <QrCode className="w-4 h-4 text-slate-400 absolute top-3 left-3.5" />
               <input
                 type="text"
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
-                placeholder="QR / Backup code"
+                placeholder={lang === "ar" ? "أدخل رمز QR أو الكود الاحتياطي (6 أرقام)" : "Enter QR code or 6-digit backup code"}
                 className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#e5e9f2] text-sm font-mono"
               />
             </div>
             <button
-              type="button"
-              onClick={() => handleScan()}
+              type="submit"
               className="px-5 py-2.5 rounded-xl bg-[#1e2a63] hover:bg-[#151e49] text-white text-sm font-bold cursor-pointer"
             >
               {lang === "ar" ? "صرف" : "Serve"}
             </button>
-          </div>
-
-          <div className="space-y-2">
-            {mealBookings.map((bk) => {
-              const stu = students.find((s) => s.id === bk.studentId);
-              return (
-                <button
-                  key={bk.id}
-                  type="button"
-                  onClick={() => {
-                    setCodeInput(bk.qrToken);
-                    handleScan(bk.qrToken);
-                  }}
-                  className="w-full text-start p-3.5 rounded-xl border border-[#e5e9f2] hover:border-[#1a234e] bg-[#f8faff] flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {stu && (
-                      <span
-                        className="w-9 h-9 rounded-lg text-xs font-bold text-white flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: stu.avatarBg }}
-                      >
-                        {stu.avatarInitials}
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-slate-900 truncate">
-                        {stu ? t(stu.fullName) : bk.studentId}
-                      </div>
-                      <div className="text-[11px] font-mono text-slate-400 truncate">{bk.backupCode}</div>
-                    </div>
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-                      bk.status === "Confirmed"
-                        ? "bg-indigo-100 text-[#1a234e]"
-                        : bk.status === "Consumed"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-red-100 text-red-700"
-                    }`}
-                  >
-                    {bk.status === "Confirmed"
-                      ? lang === "ar"
-                        ? "جاهز"
-                        : "Ready"
-                      : bk.status === "Consumed"
-                      ? lang === "ar"
-                        ? "مصروف"
-                        : "Served"
-                      : lang === "ar"
-                      ? "ملغى"
-                      : "Cancelled"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          </form>
         </div>
 
-        {/* Right: Scanned Pass Result */}
         <div className="lg:col-span-2 bg-white rounded-2xl border border-[#e5e9f2] p-5 flex flex-col justify-center">
           {result ? (
             <div
@@ -148,12 +100,20 @@ export const CafeteriaScanView: React.FC = () => {
 
               {result.student && (
                 <div className="flex items-center gap-3 pt-3 border-t border-black/10">
-                  <span
-                    className="w-12 h-12 rounded-xl text-sm font-extrabold text-white flex items-center justify-center"
-                    style={{ backgroundColor: result.student.avatarBg }}
-                  >
-                    {result.student.avatarInitials}
-                  </span>
+                  {result.student.photoDataUrl ? (
+                    <img
+                      src={result.student.photoDataUrl}
+                      alt={result.student.fullName.en}
+                      className="w-14 h-14 rounded-xl object-cover"
+                    />
+                  ) : (
+                    <span
+                      className="w-12 h-12 rounded-xl text-sm font-extrabold text-white flex items-center justify-center"
+                      style={{ backgroundColor: result.student.avatarBg }}
+                    >
+                      {result.student.avatarInitials}
+                    </span>
+                  )}
                   <div>
                     <div className="font-bold text-slate-900">{t(result.student.fullName)}</div>
                     <div className="text-xs text-slate-600 font-mono">{result.student.universityId}</div>
@@ -166,10 +126,8 @@ export const CafeteriaScanView: React.FC = () => {
                   {result.booking.items.map((it) => {
                     const cmp = menuComponents.find((c) => c.id === it.componentId);
                     return (
-                      <div key={it.componentId} className="flex justify-between font-semibold text-slate-800">
-                        <span>
-                          {it.quantity}× {cmp ? t(cmp.name) : it.componentId}
-                        </span>
+                      <div key={it.componentId} className="font-semibold text-slate-800">
+                        {it.quantity}× {cmp ? t(cmp.name) : it.componentId}
                       </div>
                     );
                   })}
@@ -178,7 +136,7 @@ export const CafeteriaScanView: React.FC = () => {
             </div>
           ) : (
             <div className="py-16 text-center text-xs text-slate-400">
-              {lang === "ar" ? "اضغط على أي طالب أو امسح الكود" : "Tap any student or scan a QR"}
+              {lang === "ar" ? "امسح تذكرة الطالب بالكاميرا أو أدخل الكود" : "Scan student QR with camera or enter code"}
             </div>
           )}
         </div>

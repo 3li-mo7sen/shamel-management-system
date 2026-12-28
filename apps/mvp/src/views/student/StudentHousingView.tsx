@@ -1,40 +1,55 @@
 import React, { useMemo, useState } from "react";
-import { ArrowLeft, Check, CheckCircle2, MapPin } from "lucide-react";
+import { ArrowLeft, Building2, Check, CheckCircle2, MapPin } from "lucide-react";
 import { useShamel } from "../../store/ShamelContext";
 
 export const StudentHousingView: React.FC = () => {
   const { currentUser, students, buildings, apartments, lang, t, selectApartment } = useShamel();
-  const student = students.find((s) => s.id === currentUser?.studentId) ?? students[0];
+  const student = students.find((s) => s.id === currentUser?.studentId);
+  if (!student) return null;
 
-  const [step, setStep] = useState<1 | 2>(1);
-  const [genderFilter, setGenderFilter] = useState<"ALL" | "M" | "F">("ALL");
-  const [selectedBuildingId, setSelectedBuildingId] = useState<string>(student.buildingId ?? "bld-karnak");
-  const [selectedFloor, setSelectedFloor] = useState<number>(2);
-  const [selectedAptId, setSelectedAptId] = useState<string>(student.apartmentId ?? "apt-k-204");
-
-  const filteredBuildings = useMemo(
-    () => (genderFilter === "ALL" ? buildings : buildings.filter((b) => b.genderType === genderFilter)),
-    [buildings, genderFilter]
+  const eligibleBuildings = useMemo(
+    () => buildings.filter((b) => b.genderType === student.gender),
+    [buildings, student.gender]
   );
 
-  const activeBuilding = buildings.find((b) => b.id === selectedBuildingId) ?? buildings[0];
+  const [step, setStep] = useState<1 | 2>(1);
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string>(
+    student.buildingId ?? eligibleBuildings[0]?.id ?? ""
+  );
+  const [selectedFloor, setSelectedFloor] = useState<number>(1);
+  const [selectedAptId, setSelectedAptId] = useState<string>(student.apartmentId ?? "");
+
+  const activeBuilding = eligibleBuildings.find((b) => b.id === selectedBuildingId) ?? eligibleBuildings[0];
 
   const getStats = (bId: string) => {
     const list = apartments.filter((a) => a.buildingId === bId);
     const total = list.reduce((s, a) => s + a.capacity, 0);
     const used = list.reduce((s, a) => s + a.occupiedStudentIds.length, 0);
-    return { total, used, free: total - used };
+    return { apts: list.length, total, used, free: total - used };
   };
+
+  if (eligibleBuildings.length === 0 || !activeBuilding) {
+    return (
+      <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-2">
+        <Building2 className="w-10 h-10 text-slate-300 mx-auto" />
+        <div className="text-sm font-bold text-slate-700">
+          {lang === "ar" ? "لا توجد مباني متاحة حالياً" : "No buildings available yet"}
+        </div>
+        <div className="text-xs text-slate-400">
+          {lang === "ar" ? "انتظر قيام الإدارة بإضافة المباني والشقق" : "Housing administration has not added buildings yet"}
+        </div>
+      </div>
+    );
+  }
 
   const bApts = apartments.filter((a) => a.buildingId === activeBuilding.id);
   const floors = Array.from(new Set(bApts.map((a) => a.floorNumber))).sort((a, b) => a - b);
   const currentFloor = floors.includes(selectedFloor) ? selectedFloor : floors[0] ?? 1;
   const floorApts = bApts.filter((a) => a.floorNumber === currentFloor);
-  const chosenApt = apartments.find((a) => a.id === selectedAptId) ?? floorApts[0];
+  const chosenApt = apartments.find((a) => a.id === selectedAptId && a.buildingId === activeBuilding.id) ?? floorApts[0];
 
   return (
     <div className="space-y-5">
-      {/* Compact Stepper Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {step === 2 && (
@@ -47,11 +62,7 @@ export const StudentHousingView: React.FC = () => {
             </button>
           )}
           <h2 className="text-xl font-bold text-slate-900">
-            {step === 1
-              ? lang === "ar"
-                ? "اختر المبنى"
-                : "Choose Building"
-              : t(activeBuilding.name)}
+            {step === 1 ? (lang === "ar" ? "اختر المبنى" : "Choose Building") : t(activeBuilding.name)}
           </h2>
         </div>
 
@@ -89,146 +100,71 @@ export const StudentHousingView: React.FC = () => {
       </div>
 
       {step === 1 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* Interactive Campus Map */}
-          <div className="lg:col-span-2 bg-white rounded-2xl border border-[#e5e9f2] p-4">
-            <div className="flex items-center gap-2 mb-3">
-              {(["ALL", "M", "F"] as const).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => setGenderFilter(g)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                    genderFilter === g ? "bg-[#1a234e] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {g === "ALL"
-                    ? lang === "ar"
-                      ? "الكل"
-                      : "All"
-                    : g === "M"
-                    ? lang === "ar"
-                      ? "بنين"
-                      : "Boys"
-                    : lang === "ar"
-                    ? "بنات"
-                    : "Girls"}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative h-[380px] rounded-2xl bg-[#eaf0fc] border border-[#dce4f5] overflow-hidden select-none">
-              <div className="absolute inset-0 pointer-events-none">
-                <div className="absolute top-[46%] inset-x-0 h-3 bg-white/80" />
-                <div className="absolute top-[74%] inset-x-0 h-2.5 bg-white/70" />
-                <div className="absolute left-[46%] inset-y-0 w-3 bg-white/80" />
-                <div className="absolute left-[8%] top-[10%] bg-white/90 px-3 py-1 rounded-full text-[11px] font-bold text-[#1a234e]">
-                  {lang === "ar" ? "طيبة" : "Taiba Site"}
-                </div>
-                <div className="absolute left-[54%] top-[10%] bg-white/90 px-3 py-1 rounded-full text-[11px] font-bold text-[#1a234e]">
-                  {lang === "ar" ? "الأقصر" : "Luxor Site"}
-                </div>
-              </div>
-
-              {filteredBuildings.map((b) => {
-                const st = getStats(b.id);
-                const selected = b.id === activeBuilding.id;
-                const full = st.free === 0;
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedBuildingId(b.id);
-                      const first = apartments.find((a) => a.buildingId === b.id);
-                      if (first) {
-                        setSelectedFloor(first.floorNumber);
-                        setSelectedAptId(first.id);
-                      }
-                    }}
-                    style={{ left: `${b.mapPos.x}%`, top: `${b.mapPos.y}%` }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 px-3.5 py-2 rounded-xl border text-center transition-all shadow-sm cursor-pointer ${
-                      selected
-                        ? "bg-[#1a234e] text-white border-[#1a234e] scale-105 z-20"
-                        : "bg-white text-slate-900 border-[#dce4f5] hover:border-[#1a234e] z-10"
-                    }`}
-                  >
-                    <div className="text-xs font-bold whitespace-nowrap">{t(b.name)}</div>
-                    <div
-                      className={`text-[10px] font-semibold mt-0.5 ${
-                        selected ? "text-indigo-200" : full ? "text-slate-400" : "text-indigo-700"
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {eligibleBuildings.map((b) => {
+            const st = getStats(b.id);
+            const selected = b.id === activeBuilding.id;
+            return (
+              <div
+                key={b.id}
+                onClick={() => {
+                  setSelectedBuildingId(b.id);
+                  const first = apartments.find((a) => a.buildingId === b.id);
+                  if (first) {
+                    setSelectedFloor(first.floorNumber);
+                    setSelectedAptId(first.id);
+                  }
+                }}
+                className={`bg-white rounded-2xl border p-5 flex flex-col justify-between gap-4 cursor-pointer transition-all ${
+                  selected ? "border-2 border-[#1a234e]" : "border-[#e5e9f2] hover:border-indigo-300"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-base font-bold text-slate-900">{t(b.name)}</h3>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                        st.free > 0 ? "bg-indigo-50 text-[#1a234e]" : "bg-slate-100 text-slate-400"
                       }`}
                     >
-                      {full
-                        ? lang === "ar"
-                          ? "مكتمل"
-                          : "Full"
-                        : lang === "ar"
-                        ? `${st.free} متاح`
-                        : `${st.free} free`}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Concise Building Summary Card */}
-          {(() => {
-            const st = getStats(activeBuilding.id);
-            return (
-              <div className="bg-white rounded-2xl border border-[#e5e9f2] overflow-hidden flex flex-col justify-between">
-                <div>
-                  <div className="bg-[#1e2a63] text-white p-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-lg font-bold">{t(activeBuilding.name)}</h3>
-                      <span className="px-2.5 py-1 rounded-full bg-white/15 text-xs font-bold">
-                        {st.free} {lang === "ar" ? "متاح" : "free"}
-                      </span>
-                    </div>
-                    <div className="mt-2 text-xs text-indigo-200 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5" />
-                      {t(activeBuilding.address)}
-                    </div>
+                      {st.free > 0 ? `${st.free} ${lang === "ar" ? "متاح" : "free"}` : lang === "ar" ? "مكتمل" : "Full"}
+                    </span>
                   </div>
-
-                  <div className="p-5 space-y-4">
-                    <div className="flex items-baseline justify-between p-4 rounded-xl bg-[#f8faff] border border-[#e5e9f2]">
-                      <span className="text-xs font-semibold text-slate-600">
-                        {lang === "ar" ? "الاشتراك الشهري" : "Monthly Fee"}
-                      </span>
-                      <span className="text-xl font-extrabold text-[#1a234e]">
-                        {activeBuilding.baseMonthlyFee.toLocaleString()}{" "}
-                        <span className="text-xs font-normal text-slate-500">{lang === "ar" ? "ج.م" : "EGP"}</span>
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {activeBuilding.features.map((f, i) => (
-                        <span key={i} className="px-2.5 py-1 rounded-lg bg-[#f4f6fb] text-xs font-medium text-slate-700">
-                          {t(f)}
-                        </span>
-                      ))}
-                    </div>
+                  <div className="mt-1.5 text-xs text-slate-500 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5" />
+                    {t(b.address || b.site)}
+                  </div>
+                  <div className="mt-4 text-lg font-extrabold text-[#1a234e]">
+                    {b.baseMonthlyFee.toLocaleString()}{" "}
+                    <span className="text-xs font-normal text-slate-500">{lang === "ar" ? "ج.م / شهر" : "EGP/mo"}</span>
                   </div>
                 </div>
-
-                <div className="p-5 pt-0">
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="w-full py-3 rounded-xl bg-[#1e2a63] hover:bg-[#151e49] text-white text-sm font-bold cursor-pointer"
-                  >
-                    {lang === "ar" ? "عرض الشقق" : "View Apartments"}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedBuildingId(b.id);
+                    const first = apartments.find((a) => a.buildingId === b.id);
+                    if (first) {
+                      setSelectedFloor(first.floorNumber);
+                      setSelectedAptId(first.id);
+                    }
+                    setStep(2);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-[#1e2a63] hover:bg-[#151e49] text-white text-xs font-bold cursor-pointer"
+                >
+                  {lang === "ar" ? "عرض الشقق" : "View Apartments"}
+                </button>
               </div>
             );
-          })()}
+          })}
+        </div>
+      ) : bApts.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-400">
+          {lang === "ar" ? "لا توجد شقق مضافة في هذا المبنى بعد" : "No apartments added in this building yet"}
         </div>
       ) : (
         <div className="space-y-5">
-          {/* Floor Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {floors.map((fl) => (
               <button
@@ -242,7 +178,7 @@ export const StudentHousingView: React.FC = () => {
                 className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
                   fl === currentFloor
                     ? "bg-[#1a234e] text-white"
-                    : "bg-white border border-[#e5e9f2] text-slate-700 hover:bg-slate-50"
+                    : "bg-white border border-[#e5e9f2] text-slate-700"
                 }`}
               >
                 {lang === "ar" ? `الدور ${fl}` : `Floor ${fl}`}
@@ -251,7 +187,6 @@ export const StudentHousingView: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Visual Apartment Cards */}
             <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
               {floorApts.map((apt) => {
                 const free = apt.capacity - apt.occupiedStudentIds.length;
@@ -268,9 +203,7 @@ export const StudentHousingView: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedAptId(apt.id)}
                     className={`text-start rounded-2xl border p-4 transition-all cursor-pointer ${
-                      selected
-                        ? "border-2 border-[#1a234e] bg-[#f8faff]"
-                        : "border-[#e5e9f2] bg-white hover:border-indigo-300"
+                      selected ? "border-2 border-[#1a234e] bg-[#f8faff]" : "border-[#e5e9f2] bg-white"
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -300,7 +233,6 @@ export const StudentHousingView: React.FC = () => {
                       </span>
                     </div>
 
-                    {/* Visual Spot Dots */}
                     <div className="mt-3 flex items-center gap-1.5">
                       {Array.from({ length: apt.capacity }).map((_, i) => (
                         <span
@@ -312,11 +244,10 @@ export const StudentHousingView: React.FC = () => {
                       ))}
                     </div>
 
-                    {/* Compact Resident College Tags */}
-                    <div className="mt-3 flex flex-wrap gap-1.5 min-h-[30px]">
+                    <div className="mt-3 flex flex-wrap gap-1.5 min-h-[28px]">
                       {residents.length === 0 ? (
                         <span className="text-xs text-emerald-700 font-semibold">
-                          {lang === "ar" ? "شقة خالية" : "Empty apartment"}
+                          {lang === "ar" ? "شقة خالية" : "Empty"}
                         </span>
                       ) : (
                         residents.map((r) => (
@@ -324,7 +255,7 @@ export const StudentHousingView: React.FC = () => {
                             key={r!.id}
                             className="px-2 py-0.5 rounded-md bg-white border border-[#e5e9f2] text-[11px] text-slate-600"
                           >
-                            {t(r!.college)}
+                            {t(r!.college)} · {t(r!.academicLevel)}
                           </span>
                         ))
                       )}
@@ -334,7 +265,6 @@ export const StudentHousingView: React.FC = () => {
               })}
             </div>
 
-            {/* Clean Action Card */}
             {chosenApt && (
               <div className="bg-white rounded-2xl border border-[#e5e9f2] p-5 h-fit space-y-4">
                 <div>
@@ -343,7 +273,6 @@ export const StudentHousingView: React.FC = () => {
                     {lang === "ar" ? `شقة ${chosenApt.apartmentNumber}` : `Apartment ${chosenApt.apartmentNumber}`}
                   </div>
                 </div>
-
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between py-1.5 border-b border-slate-100">
                     <span className="text-slate-500">{lang === "ar" ? "الدور" : "Floor"}</span>
@@ -357,7 +286,7 @@ export const StudentHousingView: React.FC = () => {
                   </div>
                   <div className="flex justify-between py-1.5">
                     <span className="text-slate-500">{lang === "ar" ? "الاشتراك الشهري" : "Monthly Fee"}</span>
-                    <span className="font-bold text-[#1a234e]">{chosenApt.monthlyFee.toLocaleString()} EGP</span>
+                    <span className="font-bold text-[#1a234e]">{activeBuilding.baseMonthlyFee.toLocaleString()} EGP</span>
                   </div>
                 </div>
 

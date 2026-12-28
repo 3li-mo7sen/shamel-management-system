@@ -3,8 +3,10 @@ import { Layout } from "./components/Layout";
 import { ShamelProvider, useShamel } from "./store/ShamelContext";
 import { LoginView } from "./views/LoginView";
 import { AdminAdmissionView } from "./views/admin/AdminAdmissionView";
+import { AdminBuildingsView } from "./views/admin/AdminBuildingsView";
 import { AdminDashboardView } from "./views/admin/AdminDashboardView";
 import { AdminManagementView } from "./views/admin/AdminManagementView";
+import { AdminSettingsView } from "./views/admin/AdminSettingsView";
 import { CafeteriaRecordsView } from "./views/cafeteria/CafeteriaRecordsView";
 import { CafeteriaScanView } from "./views/cafeteria/CafeteriaScanView";
 import { StudentAttendanceLeavesView } from "./views/student/StudentAttendanceLeavesView";
@@ -28,7 +30,6 @@ const ShamelRouter: React.FC = () => {
 
   const renderView = () => {
     switch (activeTab) {
-      // Student Portal
       case "student-overview":
         return <StudentOverviewView />;
       case "student-housing":
@@ -44,7 +45,6 @@ const ShamelRouter: React.FC = () => {
       case "student-profile":
         return <StudentProfileView />;
 
-      // Building Supervisor Portal
       case "sup-dashboard":
         return <SupervisorDashboardView />;
       case "sup-attendance":
@@ -54,22 +54,24 @@ const ShamelRouter: React.FC = () => {
       case "sup-inspection":
         return <SupervisorInspectionView />;
 
-      // Cafeteria Staff Portal
       case "caf-scan":
         return <CafeteriaScanView />;
       case "caf-records":
         return <CafeteriaRecordsView />;
 
-      // Admin Portal
       case "admin-dashboard":
         return <AdminDashboardView />;
+      case "admin-buildings":
+        return <AdminBuildingsView />;
       case "admin-admission":
         return <AdminAdmissionView />;
       case "admin-management":
         return <AdminManagementView />;
+      case "admin-settings":
+        return <AdminSettingsView />;
 
       default:
-        return <StudentOverviewView />;
+        return <AdminDashboardView />;
     }
   };
 

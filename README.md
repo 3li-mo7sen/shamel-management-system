@@ -10,19 +10,19 @@
 
 ---
 
-## Live Interactive MVP
+## Live Production-Mode Testing App
 
-**Try the interactive First-Term MVP directly in your browser (Arabic RTL & English LTR):**  
+**Open the live Shamel Web Application (Arabic RTL & English LTR):**  
 **[https://3li-mo7sen.github.io/shamel-management-system/](https://3li-mo7sen.github.io/shamel-management-system/)**
 
-### Ready Test Accounts (Password: `123456`)
-
-| Actor | Email | Password | Portal Capabilities |
-| :--- | :--- | :---: | :--- |
-| **Student** | `student@shamel.edu` | `123456` | Apartment selection, daily meal QR pass, nightly QR, leaves, Fawry bills, maintenance |
-| **Building Supervisor** | `supervisor@shamel.edu` | `123456` | Nightly QR roll call, auto-reconciliation summary, leaves, maintenance, clearance & fines |
-| **Cafeteria Staff** | `cafeteria@shamel.edu` | `123456` | Scan & serve daily meal QR passes, anti-fraud burn check, live kitchen prep totals |
-| **Admin** | `admin@shamel.edu` | `123456` | Executive dashboard, Al-Zahraa admission ranking, staff delegation, menu pricing & revenue |
+### Clean-Slate Real Testing Mode
+- Starts from **zero data** with only the System Administrator account provisioned.
+- **No demo hints, no fake test account shortcuts, and no pre-seeded mock data.**
+- Complete end-to-end feature coverage (`FR-01`–`FR-37`):
+  - Public **Electronic Housing Application** (Al-Zahraa criteria + real photo upload) & **Admission Inquiry** by National ID.
+  - Admin CRUD for **Buildings**, **2-Level Apartments**, **Staff & Student Accounts**, **Daily Menu**, **Monthly Fawry Invoices**, and **JSON Data Backup/Restore**.
+  - **Real ISO QR code generation** (`qrcode`) & **real device camera QR scanning** (`html5-qrcode`) for Nightly Attendance and Single Daily Meal Pickups.
+  - Live **Attendance-to-Cafeteria Auto-Reconciliation**, **Points Wallet Ledger**, **Maintenance Tickets** with photo upload, **Damage Fines**, and **Printable Electronic Clearance**.
 
 See [`docs/UX_DESIGN_GUIDELINES.md`](docs/UX_DESIGN_GUIDELINES.md) for our consumer-grade UX standards.
 

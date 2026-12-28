@@ -1,22 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
-import {
-  INITIAL_APARTMENTS,
-  INITIAL_APPLICANTS,
-  INITIAL_ATTENDANCE_SESSION,
-  INITIAL_BUILDINGS,
-  INITIAL_CLEARANCES,
-  INITIAL_FINES,
-  INITIAL_INVOICES,
-  INITIAL_LEAVE_PERMITS,
-  INITIAL_LEDGER,
-  INITIAL_MEAL_BOOKINGS,
-  INITIAL_MENU_COMPONENTS,
-  INITIAL_STUDENTS,
-  INITIAL_TICKETS,
-  INITIAL_USERS,
-  INITIAL_VIOLATIONS,
-  MONTHLY_POINTS_ALLOWANCE,
-} from "../data/seedData";
+import { hashPassword, INITIAL_ADMIN_USER, INITIAL_SETTINGS } from "../data/seedData";
 import type {
   AbsenceViolation,
   AdmissionApplicant,
@@ -37,13 +20,16 @@ import type {
   ReconciliationReport,
   Role,
   StudentProfile,
+  SystemSettings,
   UserAccount,
   WalletLedgerEntry,
 } from "../types/shamel";
 
-const STORAGE_KEY = "shamel_mvp_state_v2";
+const STORAGE_KEY = "shamel_production_state_v1";
+const SESSION_USER_KEY = "shamel_session_user_id_v1";
 
 interface PersistedState {
+  settings: SystemSettings;
   users: UserAccount[];
   buildings: Building[];
   apartments: Apartment[];
@@ -51,7 +37,7 @@ interface PersistedState {
   menuComponents: MenuComponent[];
   mealBookings: DailyMealBooking[];
   leavePermits: LeavePermit[];
-  attendanceSession: AttendanceSession;
+  attendanceSessions: AttendanceSession[];
   violations: AbsenceViolation[];
   ledger: WalletLedgerEntry[];
   invoices: MonthlyInvoice[];
@@ -62,22 +48,23 @@ interface PersistedState {
   lastReconciliation: ReconciliationReport | null;
 }
 
-const getInitialPersisted = (): PersistedState => ({
-  users: INITIAL_USERS,
-  buildings: INITIAL_BUILDINGS,
-  apartments: INITIAL_APARTMENTS,
-  students: INITIAL_STUDENTS,
-  menuComponents: INITIAL_MENU_COMPONENTS,
-  mealBookings: INITIAL_MEAL_BOOKINGS,
-  leavePermits: INITIAL_LEAVE_PERMITS,
-  attendanceSession: INITIAL_ATTENDANCE_SESSION,
-  violations: INITIAL_VIOLATIONS,
-  ledger: INITIAL_LEDGER,
-  invoices: INITIAL_INVOICES,
-  tickets: INITIAL_TICKETS,
-  fines: INITIAL_FINES,
-  clearances: INITIAL_CLEARANCES,
-  applicants: INITIAL_APPLICANTS,
+const getEmptyProductionState = (): PersistedState => ({
+  settings: { ...INITIAL_SETTINGS },
+  users: [{ ...INITIAL_ADMIN_USER }],
+  buildings: [],
+  apartments: [],
+  students: [],
+  menuComponents: [],
+  mealBookings: [],
+  leavePermits: [],
+  attendanceSessions: [],
+  violations: [],
+  ledger: [],
+  invoices: [],
+  tickets: [],
+  fines: [],
+  clearances: [],
+  applicants: [],
   lastReconciliation: null,
 });
 
@@ -85,6 +72,91 @@ export interface ToastMessage {
   id: string;
   tone: "success" | "error" | "info" | "warning";
   text: BilingualText;
+}
+
+export interface CreateBuildingInput {
+  nameEn: string;
+  nameAr: string;
+  siteEn: string;
+  siteAr: string;
+  addressEn: string;
+  addressAr: string;
+  genderType: "M" | "F";
+  walkMinutes: number;
+  baseMonthlyFee: number;
+}
+
+export interface CreateApartmentInput {
+  buildingId: string;
+  floorNumber: number;
+  apartmentNumber: string;
+  capacity: number;
+}
+
+export interface CreateStaffInput {
+  fullNameEn: string;
+  fullNameAr: string;
+  email: string;
+  password: string;
+  role: "supervisor" | "cafeteria" | "admin";
+  assignedBuildingId?: string;
+  canManageStudents?: boolean;
+}
+
+export interface CreateStudentInput {
+  fullNameEn: string;
+  fullNameAr: string;
+  email: string;
+  password: string;
+  nationalId: string;
+  gender: "M" | "F";
+  collegeEn: string;
+  collegeAr: string;
+  academicLevelEn: string;
+  academicLevelAr: string;
+  phone: string;
+  governorate: string;
+  city: string;
+  distanceKm: number;
+  academicScore: number;
+  guardianName: string;
+  guardianPhone: string;
+  photoDataUrl?: string;
+}
+
+export interface SubmitApplicationInput {
+  nationalId: string;
+  fullNameEn: string;
+  fullNameAr: string;
+  email: string;
+  phone: string;
+  gender: "M" | "F";
+  studentType: "Freshman" | "Returning";
+  collegeEn: string;
+  collegeAr: string;
+  academicLevelEn: string;
+  academicLevelAr: string;
+  governorate: string;
+  city: string;
+  distanceKm: number;
+  academicScore: number;
+  age: number;
+  cleanBehavior: boolean;
+  guardianName: string;
+  guardianPhone: string;
+  photoDataUrl?: string;
+}
+
+export interface CreateMenuComponentInput {
+  nameEn: string;
+  nameAr: string;
+  category: MenuComponent["category"];
+  pointPrice: number;
+  portionDescEn: string;
+  portionDescAr: string;
+  ingredientQty: number;
+  ingredientUnitEn: string;
+  ingredientUnitAr: string;
 }
 
 interface ShamelContextValue extends PersistedState {
@@ -97,22 +169,63 @@ interface ShamelContextValue extends PersistedState {
   setActiveTab: (tab: string) => void;
   toasts: ToastMessage[];
   pushToast: (tone: ToastMessage["tone"], text: BilingualText) => void;
-  loginAsRole: (role: Role) => void;
-  loginWithCredentials: (username: string, password: string) => boolean;
-  logout: () => void;
-  resetDemo: () => void;
 
-  // Student & Housing
-  selectApartment: (studentId: string, apartmentId: string) => { ok: boolean; reason?: BilingualText };
-  bookDailyMeal: (studentId: string, items: BookingItem[]) => { ok: boolean; booking?: DailyMealBooking; reason?: BilingualText };
+  // Auth
+  loginWithCredentials: (identifier: string, password: string) => boolean;
+  logout: () => void;
+  changeOwnPassword: (currentPassword: string, newPassword: string) => boolean;
+
+  // Public Admission
+  submitHousingApplication: (input: SubmitApplicationInput) => { ok: boolean; applicationId?: string };
+
+  // Admin: Buildings & Apartments
+  createBuilding: (input: CreateBuildingInput) => void;
+  deleteBuilding: (buildingId: string) => void;
+  createApartment: (input: CreateApartmentInput) => { ok: boolean };
+  deleteApartment: (apartmentId: string) => void;
+  autoAssignUnallocatedStudents: () => number;
+
+  // Admin: Admissions & Users
+  reviewApplicant: (applicantId: string, status: "Accepted" | "Rejected", initialPassword?: string) => void;
+  createStaffAccount: (input: CreateStaffInput) => { ok: boolean };
+  createStudentAccount: (input: CreateStudentInput) => { ok: boolean };
+  toggleUserActive: (userId: string) => void;
+  toggleSupervisorDelegation: (userId: string) => void;
+  resetUserPassword: (userId: string, newPassword: string) => void;
+
+  // Admin: Menu & Billing & Settings
+  createMenuComponent: (input: CreateMenuComponentInput) => void;
+  updateMenuPrice: (componentId: string, newPrice: number) => void;
+  deleteMenuComponent: (componentId: string) => void;
+  generateMonthlyInvoices: (billingMonth: string) => number;
+  confirmInvoicePayment: (invoiceId: string) => void;
+  updateSettings: (patch: Partial<SystemSettings>) => void;
+  exportSystemBackup: () => string;
+  importSystemBackup: (json: string) => boolean;
+  wipeAllData: () => void;
+
+  // Student
+  selectApartment: (studentId: string, apartmentId: string) => { ok: boolean };
+  bookDailyMeal: (studentId: string, bookingDate: string, items: BookingItem[]) => { ok: boolean; booking?: DailyMealBooking };
   submitLeavePermit: (studentId: string, startDate: string, endDate: string, reasonText: string) => void;
   submitMaintenanceTicket: (
     studentId: string,
     category: MaintenanceTicket["category"],
     descriptionText: string,
     priority: MaintenanceTicket["priority"],
-    hasPhoto: boolean
+    photoDataUrl?: string
   ) => void;
+  confirmFinePayment: (fineId: string) => void;
+
+  // Supervisor
+  reviewLeavePermit: (permitId: string, status: "Approved" | "Rejected") => void;
+  openAttendanceSession: (buildingId: string) => void;
+  verifyAttendanceCode: (buildingId: string, code: string) => { ok: boolean; student?: StudentProfile; reason?: BilingualText };
+  markAttendanceManual: (buildingId: string, studentId: string, status: AttendanceStatus) => void;
+  closeAttendanceSessionAndReconcile: (buildingId: string) => ReconciliationReport | null;
+  updateTicketStatus: (ticketId: string, status: MaintenanceTicket["status"]) => void;
+  recordDamageFine: (studentId: string, descriptionText: string, amount: number, photoDataUrl?: string) => void;
+  issueClearance: (studentId: string) => { ok: boolean };
 
   // Cafeteria
   serveMealByCode: (code: string) => {
@@ -121,26 +234,6 @@ interface ShamelContextValue extends PersistedState {
     student?: StudentProfile;
     reason?: BilingualText;
   };
-
-  // Supervisor & Auto-Reconciliation Engine
-  reviewLeavePermit: (permitId: string, status: "Approved" | "Rejected") => void;
-  openAttendanceSession: () => void;
-  verifyAttendanceCode: (code: string) => { ok: boolean; student?: StudentProfile; reason?: BilingualText };
-  markAttendanceManual: (studentId: string, status: AttendanceStatus) => void;
-  closeAttendanceSessionAndReconcile: () => ReconciliationReport;
-  updateTicketStatus: (ticketId: string, status: MaintenanceTicket["status"]) => void;
-  recordDamageFine: (studentId: string, descriptionText: string, amount: number) => void;
-  issueClearance: (studentId: string) => { ok: boolean; reason?: BilingualText };
-
-  // Payments (Fawry Simulation)
-  payInvoiceFawry: (invoiceId: string) => void;
-  payFineFawry: (fineId: string) => void;
-
-  // Admin & RBAC
-  toggleSupervisorDelegation: (userId: string) => void;
-  createStudentAccount: (nameEn: string, nameAr: string, nationalId: string, collegeEn: string, collegeAr: string) => void;
-  updateMenuPrice: (componentId: string, newPrice: number) => void;
-  reviewApplicant: (applicantId: string, status: "Accepted" | "Rejected") => void;
 }
 
 const ShamelContext = createContext<ShamelContextValue | null>(null);
@@ -149,6 +242,19 @@ const nowStamp = () => {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+export const getTodayDate = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+export const getTomorrowDate = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
 const defaultTabForRole = (role: Role): string => {
@@ -164,46 +270,89 @@ const defaultTabForRole = (role: Role): string => {
   }
 };
 
+const pickAvatarBg = (seed: string) => {
+  const colors = ["#1a234e", "#2563eb", "#0f766e", "#b45309", "#4338ca", "#059669", "#7c3aed", "#0284c7"];
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % colors.length;
+  return colors[Math.abs(h)];
+};
+
+const makeInitials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0] ?? "")
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "SH";
+
+const generateFawryCode = () =>
+  `98${Math.floor(10 + Math.random() * 89)} ${Math.floor(1000 + Math.random() * 8999)} ${Math.floor(1000 + Math.random() * 8999)}`;
+
 export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLang] = useState<Lang>("en");
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<string>("student-overview");
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const [state, setState] = useState<PersistedState>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw) as PersistedState;
+      if (raw) {
+        const parsed = JSON.parse(raw) as PersistedState;
+        if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
+          return parsed;
+        }
+      }
     } catch {
-      // ignore storage errors
+      // ignore corrupted storage
     }
-    return getInitialPersisted();
+    return getEmptyProductionState();
   });
+
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(SESSION_USER_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  const currentUser = useMemo(
+    () => state.users.find((u) => u.id === currentUserId && u.isActive) ?? null,
+    [state.users, currentUserId]
+  );
+
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    currentUser ? defaultTabForRole(currentUser.role) : "student-overview"
+  );
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // ignore storage errors
+      // storage quota warning
     }
   }, [state]);
+
+  useEffect(() => {
+    try {
+      if (currentUserId) localStorage.setItem(SESSION_USER_KEY, currentUserId);
+      else localStorage.removeItem(SESSION_USER_KEY);
+    } catch {
+      // ignore
+    }
+  }, [currentUserId]);
 
   useEffect(() => {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const currentUser = useMemo(
-    () => state.users.find((u) => u.id === currentUserId) ?? null,
-    [state.users, currentUserId]
-  );
-
   const pushToast = (tone: ToastMessage["tone"], text: BilingualText) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-3), { id, tone, text }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4500);
+    }, 4200);
   };
 
   const t = (text: BilingualText | string) => {
@@ -213,39 +362,34 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const toggleLang = () => setLang((prev) => (prev === "en" ? "ar" : "en"));
 
-  const loginAsRole = (role: Role) => {
-    const target = state.users.find((u) => u.role === role && u.isActive);
-    if (!target) return;
-    setCurrentUserId(target.id);
-    setActiveTab(defaultTabForRole(role));
-    pushToast("info", {
-      en: `Welcome, ${target.fullName.en}`,
-      ar: `أهلاً بك، ${target.fullName.ar}`,
-    });
-  };
-
-  const loginWithCredentials = (username: string, password: string): boolean => {
-    const clean = username.trim().toLowerCase();
-    const target = state.users.find(
+  // ================= AUTH =================
+  const loginWithCredentials = (identifier: string, password: string): boolean => {
+    const clean = identifier.trim().toLowerCase();
+    const pwdHash = hashPassword(password);
+    const matched = state.users.find(
       (u) =>
-        u.isActive &&
-        (u.usernameOrNid.toLowerCase() === clean ||
-          u.email.toLowerCase() === clean ||
-          u.role === clean ||
-          (u.studentId && state.students.find((s) => s.id === u.studentId)?.universityId.replace("/", "") === clean))
+        (u.email.toLowerCase() === clean || u.usernameOrNid.toLowerCase() === clean) &&
+        u.passwordHash === pwdHash
     );
-    if (!target || (password.trim().length > 0 && password.trim() !== "123456" && !password.includes("•"))) {
+    if (!matched) {
       pushToast("error", {
-        en: "Wrong email or password. Use any test account below (password: 123456).",
-        ar: "البريد أو كلمة المرور غير صحيحة. استخدم أحد حسابات التجربة (كلمة المرور: 123456).",
+        en: "Invalid email/ID or password.",
+        ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
       });
       return false;
     }
-    setCurrentUserId(target.id);
-    setActiveTab(defaultTabForRole(target.role));
+    if (!matched.isActive) {
+      pushToast("error", {
+        en: "This account has been deactivated by Administration.",
+        ar: "تم إيقاف هذا الحساب من قِبل الإدارة.",
+      });
+      return false;
+    }
+    setCurrentUserId(matched.id);
+    setActiveTab(defaultTabForRole(matched.role));
     pushToast("success", {
-      en: `Welcome back, ${target.fullName.en}`,
-      ar: `أهلاً بك، ${target.fullName.ar}`,
+      en: `Welcome, ${matched.fullName.en}`,
+      ar: `أهلاً بك، ${matched.fullName.ar}`,
     });
     return true;
   };
@@ -254,44 +398,164 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setCurrentUserId(null);
   };
 
-  const resetDemo = () => {
-    const fresh = getInitialPersisted();
-    setState(fresh);
-    localStorage.removeItem(STORAGE_KEY);
-    pushToast("info", {
-      en: "Demo dataset reset to clean initial state.",
-      ar: "تمت إعادة تعيين البيانات التجريبية إلى الحالة الابتدائية بنجاح.",
+  const changeOwnPassword = (currentPassword: string, newPassword: string): boolean => {
+    if (!currentUser) return false;
+    if (currentUser.passwordHash !== hashPassword(currentPassword)) {
+      pushToast("error", { en: "Current password is incorrect.", ar: "كلمة المرور الحالية غير صحيحة." });
+      return false;
+    }
+    if (newPassword.length < 6) {
+      pushToast("error", { en: "New password must be at least 6 characters.", ar: "كلمة المرور الجديدة 6 أحرف على الأقل." });
+      return false;
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, passwordHash: hashPassword(newPassword) } : u)),
+    }));
+    pushToast("success", { en: "Password updated.", ar: "تم تحديث كلمة المرور بنجاح." });
+    return true;
+  };
+
+  // ================= PUBLIC HOUSING APPLICATION =================
+  const submitHousingApplication = (input: SubmitApplicationInput) => {
+    if (!state.settings.admissionOpen) {
+      pushToast("error", { en: "Housing applications are currently closed.", ar: "التقديم للسكن مغلق حالياً." });
+      return { ok: false };
+    }
+    const exists =
+      state.applicants.some((a) => a.nationalId === input.nationalId.trim()) ||
+      state.students.some((s) => s.nationalId === input.nationalId.trim());
+    if (exists) {
+      pushToast("error", {
+        en: "An application or resident already exists with this National ID.",
+        ar: "يوجد طلب أو طالب مسجل بالفعل بهذا الرقم القومي.",
+      });
+      return { ok: false };
+    }
+
+    const appId = `APP-${new Date().getFullYear()}-${String(state.applicants.length + 1).padStart(3, "0")}`;
+    const newApp: AdmissionApplicant = {
+      id: appId,
+      nationalId: input.nationalId.trim(),
+      fullName: { en: input.fullNameEn.trim(), ar: input.fullNameAr.trim() || input.fullNameEn.trim() },
+      email: input.email.trim().toLowerCase(),
+      phone: input.phone.trim(),
+      gender: input.gender,
+      studentType: input.studentType,
+      college: { en: input.collegeEn.trim(), ar: input.collegeAr.trim() || input.collegeEn.trim() },
+      academicLevel: { en: input.academicLevelEn.trim(), ar: input.academicLevelAr.trim() || input.academicLevelEn.trim() },
+      governorate: { en: input.governorate.trim(), ar: input.governorate.trim() },
+      city: { en: input.city.trim(), ar: input.city.trim() },
+      distanceKm: Math.max(0, Number(input.distanceKm) || 0),
+      academicScore: Math.min(100, Math.max(0, Number(input.academicScore) || 0)),
+      age: Math.max(16, Number(input.age) || 18),
+      cleanBehavior: input.cleanBehavior,
+      guardianName: { en: input.guardianName.trim(), ar: input.guardianName.trim() },
+      guardianPhone: input.guardianPhone.trim(),
+      photoDataUrl: input.photoDataUrl,
+      status: "Pending",
+      createdAt: nowStamp(),
+    };
+
+    setState((prev) => ({ ...prev, applicants: [newApp, ...prev.applicants] }));
+    pushToast("success", {
+      en: `Application ${appId} submitted! Check your status using your National ID.`,
+      ar: `تم تقديم الطلب ${appId} بنجاح! يمكنك الاستعلام بالرقم القومي.`,
     });
+    return { ok: true, applicationId: appId };
+  };
+
+  // ================= BUILDINGS & APARTMENTS =================
+  const createBuilding = (input: CreateBuildingInput) => {
+    const bld: Building = {
+      id: `bld-${Date.now().toString(36)}`,
+      name: { en: input.nameEn.trim(), ar: input.nameAr.trim() || input.nameEn.trim() },
+      site: { en: input.siteEn.trim() || "Luxor Campus", ar: input.siteAr.trim() || input.siteEn.trim() || "حرم الأقصر" },
+      address: { en: input.addressEn.trim(), ar: input.addressAr.trim() || input.addressEn.trim() },
+      genderType: input.genderType,
+      walkMinutes: Math.max(1, Number(input.walkMinutes) || 5),
+      baseMonthlyFee: Math.max(100, Number(input.baseMonthlyFee) || 1200),
+      createdAt: nowStamp(),
+    };
+    setState((prev) => ({ ...prev, buildings: [...prev.buildings, bld] }));
+    pushToast("success", {
+      en: `Building "${bld.name.en}" added.`,
+      ar: `تمت إضافة مبنى "${bld.name.ar}".`,
+    });
+  };
+
+  const deleteBuilding = (buildingId: string) => {
+    const hasOccupied = state.apartments.some(
+      (a) => a.buildingId === buildingId && a.occupiedStudentIds.length > 0
+    );
+    if (hasOccupied) {
+      pushToast("error", {
+        en: "Cannot delete a building with allocated students.",
+        ar: "لا يمكن حذف مبنى يحتوي على طلاب مسكّنين.",
+      });
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      buildings: prev.buildings.filter((b) => b.id !== buildingId),
+      apartments: prev.apartments.filter((a) => a.buildingId !== buildingId),
+    }));
+    pushToast("info", { en: "Building removed.", ar: "تم حذف المبنى." });
+  };
+
+  const createApartment = (input: CreateApartmentInput) => {
+    const dup = state.apartments.some(
+      (a) => a.buildingId === input.buildingId && a.apartmentNumber.toLowerCase() === input.apartmentNumber.trim().toLowerCase()
+    );
+    if (dup) {
+      pushToast("error", { en: "Apartment number already exists in this building.", ar: "رقم الشقة موجود بالفعل في هذا المبنى." });
+      return { ok: false };
+    }
+    const apt: Apartment = {
+      id: `apt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      buildingId: input.buildingId,
+      floorNumber: Math.max(1, Number(input.floorNumber) || 1),
+      apartmentNumber: input.apartmentNumber.trim(),
+      capacity: Math.max(1, Math.min(10, Number(input.capacity) || 4)),
+      occupiedStudentIds: [],
+    };
+    setState((prev) => ({ ...prev, apartments: [...prev.apartments, apt] }));
+    pushToast("success", {
+      en: `Apartment ${apt.apartmentNumber} added.`,
+      ar: `تمت إضافة شقة ${apt.apartmentNumber}.`,
+    });
+    return { ok: true };
+  };
+
+  const deleteApartment = (apartmentId: string) => {
+    const apt = state.apartments.find((a) => a.id === apartmentId);
+    if (apt && apt.occupiedStudentIds.length > 0) {
+      pushToast("error", { en: "Cannot delete an occupied apartment.", ar: "لا يمكن حذف شقة بها طلاب." });
+      return;
+    }
+    setState((prev) => ({ ...prev, apartments: prev.apartments.filter((a) => a.id !== apartmentId) }));
+    pushToast("info", { en: "Apartment deleted.", ar: "تم حذف الشقة." });
   };
 
   const selectApartment = (studentId: string, apartmentId: string) => {
     const apt = state.apartments.find((a) => a.id === apartmentId);
     const student = state.students.find((s) => s.id === studentId);
-    if (!apt || !student) {
-      return { ok: false, reason: { en: "Apartment not found.", ar: "الشقة غير موجودة." } };
+    if (!apt || !student) return { ok: false };
+    const bld = state.buildings.find((b) => b.id === apt.buildingId);
+    if (bld && bld.genderType !== student.gender) {
+      pushToast("error", { en: "This building is assigned to the other gender.", ar: "هذا المبنى غير مطابق لنوع الطالب." });
+      return { ok: false };
     }
-    if (apt.occupiedStudentIds.includes(studentId)) {
-      return {
-        ok: false,
-        reason: { en: "You are already allocated to this apartment.", ar: "أنت مسكّن بالفعل في هذه الشقة." },
-      };
-    }
+    if (apt.occupiedStudentIds.includes(studentId)) return { ok: false };
     if (apt.occupiedStudentIds.length >= apt.capacity) {
-      return {
-        ok: false,
-        reason: {
-          en: "Concurrency lock: This apartment has no empty spots remaining.",
-          ar: "قفل التزامن: هذه الشقة مكتملة ولا توجد بها أماكن شاغرة.",
-        },
-      };
+      pushToast("error", { en: "This apartment is full.", ar: "هذه الشقة مكتملة." });
+      return { ok: false };
     }
 
     setState((prev) => ({
       ...prev,
       apartments: prev.apartments.map((a) => {
-        if (a.id === apartmentId) {
-          return { ...a, occupiedStudentIds: [...a.occupiedStudentIds, studentId] };
-        }
+        if (a.id === apartmentId) return { ...a, occupiedStudentIds: [...a.occupiedStudentIds, studentId] };
         return { ...a, occupiedStudentIds: a.occupiedStudentIds.filter((id) => id !== studentId) };
       }),
       students: prev.students.map((s) =>
@@ -301,68 +565,316 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ),
     }));
 
-    const bld = state.buildings.find((b) => b.id === apt.buildingId);
     pushToast("success", {
-      en: `Apartment ${apt.apartmentNumber} (${bld?.name.en}) confirmed!`,
-      ar: `تم تأكيد شقة ${apt.apartmentNumber} (${bld?.name.ar}) بنجاح.`,
+      en: `Confirmed Apartment ${apt.apartmentNumber} (${bld?.name.en ?? ""}).`,
+      ar: `تم تأكيد شقة ${apt.apartmentNumber} (${bld?.name.ar ?? ""}).`,
     });
     return { ok: true };
   };
 
-  const bookDailyMeal = (studentId: string, items: BookingItem[]) => {
+  const autoAssignUnallocatedStudents = (): number => {
+    let assignedCount = 0;
+    const nextApts = state.apartments.map((a) => ({ ...a, occupiedStudentIds: [...a.occupiedStudentIds] }));
+    const nextStudents = state.students.map((s) => {
+      if (s.apartmentId) return s;
+      const matchingApt = nextApts.find((a) => {
+        const b = state.buildings.find((x) => x.id === a.buildingId);
+        return b && b.genderType === s.gender && a.occupiedStudentIds.length < a.capacity;
+      });
+      if (!matchingApt) return s;
+      matchingApt.occupiedStudentIds.push(s.id);
+      assignedCount += 1;
+      return {
+        ...s,
+        buildingId: matchingApt.buildingId,
+        apartmentId: matchingApt.id,
+        admissionStatus: "Allocated" as const,
+      };
+    });
+
+    if (assignedCount > 0) {
+      setState((prev) => ({ ...prev, apartments: nextApts, students: nextStudents }));
+      pushToast("success", {
+        en: `Auto-assigned ${assignedCount} accepted student(s) to open apartments.`,
+        ar: `تم تسكين ${assignedCount} طالب/طلاب تلقائياً في الشقق المتاحة.`,
+      });
+    } else {
+      pushToast("info", {
+        en: "No unallocated students or no matching open spots.",
+        ar: "لا يوجد طلاب بدون تسكين أو لا توجد شقق شاغرة مطابقة.",
+      });
+    }
+    return assignedCount;
+  };
+
+  // ================= USERS, STAFF & ADMISSIONS =================
+  const createStaffAccount = (input: CreateStaffInput) => {
+    const emailClean = input.email.trim().toLowerCase();
+    if (state.users.some((u) => u.email.toLowerCase() === emailClean || u.usernameOrNid.toLowerCase() === emailClean)) {
+      pushToast("error", { en: "Email already in use.", ar: "البريد الإلكتروني مستخدم بالفعل." });
+      return { ok: false };
+    }
+    const newUser: UserAccount = {
+      id: `usr-${Date.now().toString(36)}`,
+      usernameOrNid: emailClean,
+      email: emailClean,
+      passwordHash: hashPassword(input.password),
+      fullName: { en: input.fullNameEn.trim(), ar: input.fullNameAr.trim() || input.fullNameEn.trim() },
+      role: input.role,
+      isActive: true,
+      assignedBuildingId: input.role === "supervisor" ? input.assignedBuildingId : undefined,
+      canManageStudents: input.role === "supervisor" ? Boolean(input.canManageStudents) : undefined,
+      avatarInitials: makeInitials(input.fullNameEn),
+      avatarBg: pickAvatarBg(emailClean),
+      createdAt: nowStamp(),
+    };
+    setState((prev) => ({ ...prev, users: [...prev.users, newUser] }));
+    pushToast("success", {
+      en: `Account created for ${newUser.fullName.en}.`,
+      ar: `تم إنشاء حساب ${newUser.fullName.ar} بنجاح.`,
+    });
+    return { ok: true };
+  };
+
+  const createStudentAccount = (input: CreateStudentInput) => {
+    const emailClean = input.email.trim().toLowerCase();
+    const nidClean = input.nationalId.trim();
+    if (
+      state.users.some((u) => u.email.toLowerCase() === emailClean || u.usernameOrNid === nidClean) ||
+      state.students.some((s) => s.nationalId === nidClean)
+    ) {
+      pushToast("error", { en: "Student email or National ID already exists.", ar: "البريد أو الرقم القومي مسجل بالفعل." });
+      return { ok: false };
+    }
+
+    const seq = state.students.length + 1;
+    const stuId = `stu-${Date.now().toString(36)}-${seq}`;
+    const usrId = `usr-stu-${Date.now().toString(36)}-${seq}`;
+    const uniId = `${new Date().getFullYear()}/${String(10000 + seq)}`;
+    const initialPoints = state.settings.monthlyPointsAllowance;
+
+    const newUser: UserAccount = {
+      id: usrId,
+      usernameOrNid: nidClean,
+      email: emailClean,
+      passwordHash: hashPassword(input.password),
+      fullName: { en: input.fullNameEn.trim(), ar: input.fullNameAr.trim() || input.fullNameEn.trim() },
+      role: "student",
+      isActive: true,
+      studentId: stuId,
+      avatarInitials: makeInitials(input.fullNameEn),
+      avatarBg: pickAvatarBg(nidClean),
+      createdAt: nowStamp(),
+    };
+
+    const newStudent: StudentProfile = {
+      id: stuId,
+      userId: usrId,
+      universityId: uniId,
+      nationalId: nidClean,
+      fullName: { en: input.fullNameEn.trim(), ar: input.fullNameAr.trim() || input.fullNameEn.trim() },
+      college: { en: input.collegeEn.trim(), ar: input.collegeAr.trim() || input.collegeEn.trim() },
+      academicLevel: { en: input.academicLevelEn.trim(), ar: input.academicLevelAr.trim() || input.academicLevelEn.trim() },
+      academicYear: state.settings.academicYear,
+      gender: input.gender,
+      phone: input.phone.trim(),
+      email: emailClean,
+      photoDataUrl: input.photoDataUrl,
+      governorate: { en: input.governorate.trim(), ar: input.governorate.trim() },
+      city: { en: input.city.trim(), ar: input.city.trim() },
+      distanceKm: Number(input.distanceKm) || 0,
+      academicScore: Number(input.academicScore) || 0,
+      guardianName: { en: input.guardianName.trim(), ar: input.guardianName.trim() },
+      guardianRelation: { en: "Guardian", ar: "ولي الأمر" },
+      guardianPhone: input.guardianPhone.trim(),
+      admissionStatus: "Accepted",
+      buildingId: null,
+      apartmentId: null,
+      pointsBalance: initialPoints,
+      monthlyAllowance: initialPoints,
+      avatarInitials: makeInitials(input.fullNameEn),
+      avatarBg: pickAvatarBg(nidClean),
+    };
+
+    const initialLedger: WalletLedgerEntry = {
+      id: `TX-${Date.now().toString().slice(-6)}`,
+      studentId: stuId,
+      txType: "Monthly_Credit",
+      pointsDelta: initialPoints,
+      balanceAfter: initialPoints,
+      referenceId: uniId,
+      notes: { en: "Initial monthly points balance", ar: "الرصيد الافتتاحي الشهري للنقاط" },
+      createdAt: nowStamp(),
+    };
+
+    setState((prev) => ({
+      ...prev,
+      users: [...prev.users, newUser],
+      students: [...prev.students, newStudent],
+      ledger: [initialLedger, ...prev.ledger],
+      clearances: [
+        ...prev.clearances,
+        { studentId: stuId, academicYear: prev.settings.academicYear, status: "Pending" },
+      ],
+    }));
+
+    pushToast("success", {
+      en: `Student account created (${emailClean}).`,
+      ar: `تم إنشاء حساب الطالب (${emailClean}) بنجاح.`,
+    });
+    return { ok: true };
+  };
+
+  const reviewApplicant = (applicantId: string, status: "Accepted" | "Rejected", initialPassword = "Shamel@2026") => {
+    const app = state.applicants.find((a) => a.id === applicantId);
+    if (!app) return;
+
+    setState((prev) => ({
+      ...prev,
+      applicants: prev.applicants.map((a) => (a.id === applicantId ? { ...a, status } : a)),
+    }));
+
+    if (status === "Accepted") {
+      createStudentAccount({
+        fullNameEn: app.fullName.en,
+        fullNameAr: app.fullName.ar,
+        email: app.email,
+        password: initialPassword,
+        nationalId: app.nationalId,
+        gender: app.gender,
+        collegeEn: app.college.en,
+        collegeAr: app.college.ar,
+        academicLevelEn: app.academicLevel.en,
+        academicLevelAr: app.academicLevel.ar,
+        phone: app.phone,
+        governorate: app.governorate.en,
+        city: app.city.en,
+        distanceKm: app.distanceKm,
+        academicScore: app.academicScore,
+        guardianName: app.guardianName.en,
+        guardianPhone: app.guardianPhone,
+        photoDataUrl: app.photoDataUrl,
+      });
+    } else {
+      pushToast("info", { en: `Application ${applicantId} rejected.`, ar: `تم رفض الطلب ${applicantId}.` });
+    }
+  };
+
+  const toggleUserActive = (userId: string) => {
+    if (userId === INITIAL_ADMIN_USER.id) {
+      pushToast("error", { en: "Cannot deactivate primary admin.", ar: "لا يمكن إيقاف حساب المدير الرئيسي." });
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === userId ? { ...u, isActive: !u.isActive } : u)),
+    }));
+    pushToast("info", { en: "Account status updated.", ar: "تم تحديث حالة الحساب." });
+  };
+
+  const toggleSupervisorDelegation = (userId: string) => {
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === userId ? { ...u, canManageStudents: !u.canManageStudents } : u
+      ),
+    }));
+    pushToast("info", { en: "Supervisor permissions updated.", ar: "تم تحديث صلاحيات مشرف المبنى." });
+  };
+
+  const resetUserPassword = (userId: string, newPassword: string) => {
+    if (newPassword.length < 6) return;
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === userId ? { ...u, passwordHash: hashPassword(newPassword) } : u)),
+    }));
+    pushToast("success", { en: "User password reset.", ar: "تم إعادة تعيين كلمة المرور." });
+  };
+
+  // ================= MENU & MEAL BOOKING =================
+  const createMenuComponent = (input: CreateMenuComponentInput) => {
+    const comp: MenuComponent = {
+      id: `cmp-${Date.now().toString(36)}`,
+      name: { en: input.nameEn.trim(), ar: input.nameAr.trim() || input.nameEn.trim() },
+      category: input.category,
+      pointPrice: Math.max(5, Number(input.pointPrice) || 20),
+      portionDesc: {
+        en: input.portionDescEn.trim(),
+        ar: input.portionDescAr.trim() || input.portionDescEn.trim(),
+      },
+      ingredientQty: Math.max(1, Number(input.ingredientQty) || 1),
+      ingredientUnit: {
+        en: input.ingredientUnitEn.trim() || "unit",
+        ar: input.ingredientUnitAr.trim() || input.ingredientUnitEn.trim() || "وحدة",
+      },
+    };
+    setState((prev) => ({ ...prev, menuComponents: [...prev.menuComponents, comp] }));
+    pushToast("success", { en: `Menu item "${comp.name.en}" added.`, ar: `تمت إضافة "${comp.name.ar}" إلى القائمة.` });
+  };
+
+  const updateMenuPrice = (componentId: string, newPrice: number) => {
+    setState((prev) => ({
+      ...prev,
+      menuComponents: prev.menuComponents.map((c) =>
+        c.id === componentId ? { ...c, pointPrice: Math.max(5, newPrice) } : c
+      ),
+    }));
+    pushToast("info", { en: "Menu price updated.", ar: "تم تحديث السعر." });
+  };
+
+  const deleteMenuComponent = (componentId: string) => {
+    setState((prev) => ({
+      ...prev,
+      menuComponents: prev.menuComponents.filter((c) => c.id !== componentId),
+    }));
+    pushToast("info", { en: "Menu item removed.", ar: "تم حذف الصنف." });
+  };
+
+  const bookDailyMeal = (studentId: string, bookingDate: string, items: BookingItem[]) => {
     const student = state.students.find((s) => s.id === studentId);
     if (!student) return { ok: false };
     const filtered = items.filter((i) => i.quantity > 0);
     if (filtered.length === 0) {
-      return {
-        ok: false,
-        reason: { en: "Select at least one meal component.", ar: "اختر مكوناً غذائياً واحداً على الأقل." },
-      };
+      pushToast("error", { en: "Select at least one item.", ar: "اختر صنفاً واحداً على الأقل." });
+      return { ok: false };
     }
 
     const totalCost = filtered.reduce((sum, i) => sum + i.quantity * i.unitPointPrice, 0);
     const existing = state.mealBookings.find(
-      (b) => b.studentId === studentId && b.bookingDate === "2026-12-29" && b.status === "Confirmed"
+      (b) => b.studentId === studentId && b.bookingDate === bookingDate && b.status === "Confirmed"
     );
-
     const netDelta = existing ? totalCost - existing.totalPointsCost : totalCost;
     if (student.pointsBalance < netDelta) {
-      return {
-        ok: false,
-        reason: { en: "Insufficient points balance in wallet.", ar: "رصيد النقاط في المحفظة غير كافٍ." },
-      };
+      pushToast("error", { en: "Insufficient points balance.", ar: "رصيد النقاط غير كافٍ." });
+      return { ok: false };
     }
 
     const newBalance = student.pointsBalance - netDelta;
     const randHex = Math.random().toString(16).slice(2, 6).toUpperCase();
     const randNum = Math.floor(1000 + Math.random() * 8999);
-    const bookingId = existing ? existing.id : `BK-20261229-${randNum}`;
+    const bookingId = existing ? existing.id : `BK-${bookingDate.replace(/-/g, "")}-${randNum}`;
     const newBooking: DailyMealBooking = {
       id: bookingId,
       studentId,
-      bookingDate: "2026-12-29",
+      bookingDate,
       items: filtered,
       totalPointsCost: totalCost,
-      qrToken: `SHML-MEAL-29DEC-${randNum}-${randHex}`,
+      qrToken: `SHML-MEAL-${bookingDate.replace(/-/g, "")}-${randNum}-${randHex}`,
       backupCode: `${Math.floor(100 + Math.random() * 899)} ${Math.floor(100 + Math.random() * 899)}`,
       status: "Confirmed",
       createdAt: nowStamp(),
     };
 
     const ledgerEntry: WalletLedgerEntry = {
-      id: `TX-${Date.now().toString().slice(-5)}`,
+      id: `TX-${Date.now().toString().slice(-6)}`,
       studentId,
       txType: "Meal_Booking_Debit",
       pointsDelta: -netDelta,
       balanceAfter: newBalance,
       referenceId: bookingId,
       notes: {
-        en: existing
-          ? `Updated single daily meal package (${totalCost} pts)`
-          : `Confirmed single daily meal package (${totalCost} pts)`,
-        ar: existing
-          ? `تحديث باقة الوجبة اليومية الموحدة (${totalCost} نقطة)`
-          : `تأكيد باقة الوجبة اليومية الموحدة (${totalCost} نقطة)`,
+        en: `Daily meal booking (${bookingDate})`,
+        ar: `حجز وجبة يوم (${bookingDate})`,
       },
       createdAt: nowStamp(),
     };
@@ -377,7 +889,7 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
 
     pushToast("success", {
-      en: `Meal pass ready! (${totalCost} pts deducted)`,
+      en: `Meal pass ready (${totalCost} pts deducted).`,
       ar: `تم إصدار تذكرة الوجبة بنجاح (خصم ${totalCost} نقطة).`,
     });
     return { ok: true, booking: newBooking };
@@ -392,39 +904,33 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         b.id.toUpperCase() === clean
     );
     if (!booking) {
-      pushToast("error", {
-        en: "QR code not recognized. Please verify the student's daily meal ticket.",
-        ar: "رمز QR غير صالح أو غير موجود. يرجى التحقق من تذكرة الطالب.",
-      });
-      return { ok: false, reason: { en: "Invalid QR token.", ar: "رمز QR غير صالح." } };
+      pushToast("error", { en: "Invalid QR or backup code.", ar: "الرمز غير صحيح أو غير موجود." });
+      return { ok: false, reason: { en: "Code not recognized.", ar: "رمز غير صالح." } };
     }
     const student = state.students.find((s) => s.id === booking.studentId);
     if (booking.status === "Consumed") {
       pushToast("error", {
-        en: `ANTI-FRAUD ALERT: Ticket ${booking.qrToken} was ALREADY BURNED at ${booking.scannedAt}.`,
-        ar: `تنبيه أمني: التذكرة ${booking.qrToken} تم حرقها وصرفها مسبقاً في ${booking.scannedAt}.`,
+        en: `Already served at ${booking.scannedAt}.`,
+        ar: `تم صرف هذه التذكرة مسبقاً في ${booking.scannedAt}.`,
       });
       return {
         ok: false,
         booking,
         student,
-        reason: { en: "QR already burned (single-use violation blocked).", ar: "تم صرف وحرق الرمز مسبقاً (محاولة إعادة استخدام مرفوضة)." },
+        reason: { en: "Already used — cannot scan twice.", ar: "تم الصرف مسبقاً — لا يمكن إعادة الاستخدام." },
       };
     }
-    if (booking.status === "Cancelled_Excused" || booking.status === "Cancelled_Violation") {
-      pushToast("warning", {
-        en: `Booking cancelled by Auto-Reconciliation Engine (${booking.status.replace("_", " ")}). Do NOT serve.`,
-        ar: `تم إلغاء هذا الحجز تلقائياً بواسطة محرك المطابقة الليلية. يُمنع الصرف.`,
-      });
+    if (booking.status !== "Confirmed") {
+      pushToast("warning", { en: "This meal booking was cancelled.", ar: "هذا الحجز ملغى." });
       return {
         ok: false,
         booking,
         student,
-        reason: { en: "Booking cancelled by nightly reconciliation.", ar: "الحجز ملغى تلقائياً بسبب الغياب الليلي." },
+        reason: { en: "Booking cancelled.", ar: "الحجز ملغى." },
       };
     }
 
-    const updatedBooking: DailyMealBooking = {
+    const updated: DailyMealBooking = {
       ...booking,
       status: "Consumed",
       scannedAt: nowStamp(),
@@ -433,31 +939,30 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     setState((prev) => ({
       ...prev,
-      mealBookings: prev.mealBookings.map((b) => (b.id === booking.id ? updatedBooking : b)),
+      mealBookings: prev.mealBookings.map((b) => (b.id === booking.id ? updated : b)),
     }));
-
     pushToast("success", {
-      en: `Daily meal package served to ${student?.fullName.en}. QR code burned immediately.`,
-      ar: `تم صرف الباقة اليومية للطالب ${student?.fullName.ar} وحرق رمز QR فوراً.`,
+      en: `Served to ${student?.fullName.en}. Pass burned.`,
+      ar: `تم الصرف للطالب ${student?.fullName.ar} وحرق التذكرة.`,
     });
-    return { ok: true, booking: updatedBooking, student };
+    return { ok: true, booking: updated, student };
   };
 
+  // ================= ATTENDANCE, LEAVES & RECONCILIATION =================
   const submitLeavePermit = (studentId: string, startDate: string, endDate: string, reasonText: string) => {
-    const newPermit: LeavePermit = {
-      id: `LV-${Math.floor(1100 + Math.random() * 8800)}`,
+    const stu = state.students.find((s) => s.id === studentId);
+    const permit: LeavePermit = {
+      id: `LV-${Date.now().toString().slice(-5)}`,
       studentId,
+      buildingId: stu?.buildingId ?? null,
       startDate,
       endDate,
       reason: { en: reasonText, ar: reasonText },
       status: "Pending",
       createdAt: nowStamp(),
     };
-    setState((prev) => ({ ...prev, leavePermits: [newPermit, ...prev.leavePermits] }));
-    pushToast("success", {
-      en: "Overnight leave permit submitted to Building Supervisor.",
-      ar: "تم إرسال طلب تصريح المبيت الخارجي إلى مشرف المبنى.",
-    });
+    setState((prev) => ({ ...prev, leavePermits: [permit, ...prev.leavePermits] }));
+    pushToast("success", { en: "Leave request submitted.", ar: "تم إرسال طلب الإجازة." });
   };
 
   const reviewLeavePermit = (permitId: string, status: "Approved" | "Rejected") => {
@@ -470,123 +975,144 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? { ...p, status, reviewedBy: currentUser?.fullName.en ?? "Supervisor", reviewedAt: nowStamp() }
           : p
       ),
-      attendanceSession:
-        status === "Approved" && prev.attendanceSession.status === "Open"
-          ? {
-              ...prev.attendanceSession,
-              records: prev.attendanceSession.records.map((r) =>
-                r.studentId === permit.studentId && r.status === "NotMarked"
-                  ? { ...r, status: "Excused_Leave", tempQrToken: null, permitId: permit.id }
-                  : r
-              ),
-            }
-          : prev.attendanceSession,
+      attendanceSessions:
+        status === "Approved"
+          ? prev.attendanceSessions.map((sess) =>
+              sess.status === "Open" && sess.buildingId === permit.buildingId
+                ? {
+                    ...sess,
+                    records: sess.records.map((r) =>
+                      r.studentId === permit.studentId && r.status === "NotMarked"
+                        ? { ...r, status: "Excused_Leave", tempQrToken: null, permitId: permit.id }
+                        : r
+                    ),
+                  }
+                : sess
+            )
+          : prev.attendanceSessions,
     }));
     pushToast("info", {
-      en: `Leave permit ${permitId} ${status.toLowerCase()}.`,
-      ar: status === "Approved" ? `تمت الموافقة على تصريح الإجازة ${permitId}.` : `تم رفض تصريح الإجازة ${permitId}.`,
+      en: status === "Approved" ? "Leave approved." : "Leave rejected.",
+      ar: status === "Approved" ? "تم قبول الإجازة." : "تم رفض الإجازة.",
     });
   };
 
-  const openAttendanceSession = () => {
-    const karnakStudents = state.students.filter((s) => s.buildingId === "bld-karnak");
-    const records = karnakStudents.map((stu, idx) => {
+  const openAttendanceSession = (buildingId: string) => {
+    const existingOpen = state.attendanceSessions.find((s) => s.buildingId === buildingId && s.status === "Open");
+    if (existingOpen) return;
+
+    const residents = state.students.filter((s) => s.buildingId === buildingId);
+    if (residents.length === 0) {
+      pushToast("warning", {
+        en: "No residents allocated to this building yet.",
+        ar: "لا يوجد طلاب مسكّنون في هذا المبنى بعد.",
+      });
+      return;
+    }
+
+    const today = getTodayDate();
+    const records = residents.map((stu, idx) => {
       const approvedPermit = state.leavePermits.find(
-        (p) => p.studentId === stu.id && p.status === "Approved"
+        (p) => p.studentId === stu.id && p.status === "Approved" && p.startDate <= today && p.endDate >= today
       );
       return {
         id: `REC-${Date.now()}-${idx}`,
         studentId: stu.id,
-        tempQrToken: approvedPermit ? null : `SHML-ATT-28DEC-${stu.universityId.split("/")[1] || idx + 100}`,
+        tempQrToken: approvedPermit
+          ? null
+          : `SHML-ATT-${today.replace(/-/g, "")}-${stu.universityId.split("/")[1] || idx + 100}`,
         status: (approvedPermit ? "Excused_Leave" : "NotMarked") as AttendanceStatus,
         permitId: approvedPermit?.id,
       };
     });
 
+    const newSession: AttendanceSession = {
+      id: `ATT-${Date.now().toString(36).toUpperCase()}`,
+      buildingId,
+      supervisorId: currentUser?.id ?? "",
+      sessionDate: today,
+      status: "Open",
+      openedAt: nowStamp(),
+      records,
+    };
+
     setState((prev) => ({
       ...prev,
-      attendanceSession: {
-        id: `ATT-${Date.now().toString().slice(-6)}-KARNAK`,
-        buildingId: "bld-karnak",
-        supervisorId: currentUser?.id ?? "usr-sup-1",
-        sessionDate: "2026-12-28",
-        status: "Open",
-        openedAt: nowStamp(),
-        records,
-      },
-      lastReconciliation: null,
+      attendanceSessions: [newSession, ...prev.attendanceSessions],
     }));
-
     pushToast("success", {
-      en: "Nightly QR Attendance Session opened — temporary QR codes dispatched to active residents.",
-      ar: "تم فتح جلسة الحضور الليلي وإرسال رموز QR المؤقتة للطلاب المقيمين.",
+      en: "Nightly roll call opened. Temporary QR codes sent to residents.",
+      ar: "تم فتح التمام الليلي وإرسال رموز الحضور المؤقتة للطلاب.",
     });
   };
 
-  const verifyAttendanceCode = (rawCode: string) => {
-    if (state.attendanceSession.status !== "Open") {
-      return {
-        ok: false,
-        reason: { en: "No active nightly attendance session.", ar: "لا توجد جلسة حضور ليلي مفتوحة حالياً." },
-      };
+  const verifyAttendanceCode = (buildingId: string, rawCode: string) => {
+    const session = state.attendanceSessions.find((s) => s.buildingId === buildingId && s.status === "Open");
+    if (!session) {
+      return { ok: false, reason: { en: "No active roll call.", ar: "لا توجد جلسة مفتوحة." } };
     }
     const clean = rawCode.trim().toUpperCase();
-    const rec = state.attendanceSession.records.find(
+    const rec = session.records.find(
       (r) =>
         (r.tempQrToken && r.tempQrToken.toUpperCase() === clean) ||
-        state.students.find((s) => s.id === r.studentId)?.universityId.toUpperCase() === clean
+        state.students.find((s) => s.id === r.studentId)?.universityId.toUpperCase() === clean ||
+        state.students.find((s) => s.id === r.studentId)?.nationalId === clean
     );
     if (!rec) {
-      pushToast("error", { en: "Temporary QR code not found in active session.", ar: "رمز الحضور المؤقت غير موجود في الجلسة الحالية." });
+      pushToast("error", { en: "QR code not found in this building's roll call.", ar: "الرمز غير موجود في جلسة هذا المبنى." });
       return { ok: false, reason: { en: "Code not found.", ar: "الرمز غير موجود." } };
     }
     const student = state.students.find((s) => s.id === rec.studentId);
     if (rec.status === "Present_QR" || rec.status === "Present_Manual") {
-      pushToast("warning", {
-        en: `${student?.fullName.en}'s temporary QR was already burned.`,
-        ar: `تم مسح وحرق رمز الحضور للطالب ${student?.fullName.ar} مسبقاً.`,
-      });
-      return { ok: false, student, reason: { en: "Already verified & burned.", ar: "تم التحقق مسبقاً." } };
+      pushToast("warning", { en: `${student?.fullName.en} is already checked in.`, ar: `تم تسجيل حضور ${student?.fullName.ar} مسبقاً.` });
+      return { ok: false, student, reason: { en: "Already checked in.", ar: "تم التحقق مسبقاً." } };
     }
 
     setState((prev) => ({
       ...prev,
-      attendanceSession: {
-        ...prev.attendanceSession,
-        records: prev.attendanceSession.records.map((r) =>
-          r.id === rec.id ? { ...r, status: "Present_QR", verifiedAt: nowStamp() } : r
-        ),
-      },
+      attendanceSessions: prev.attendanceSessions.map((s) =>
+        s.id === session.id
+          ? {
+              ...s,
+              records: s.records.map((r) =>
+                r.id === rec.id ? { ...r, status: "Present_QR", verifiedAt: nowStamp() } : r
+              ),
+            }
+          : s
+      ),
     }));
-
     pushToast("success", {
-      en: `Verified ${student?.fullName.en} via QR + Visual Photo Check. Temporary QR burned.`,
-      ar: `تم تأكيد حضور ${student?.fullName.ar} ومطابقة الصورة الشخصية وحرق الرمز المؤقت.`,
+      en: `${student?.fullName.en} checked in via QR.`,
+      ar: `تم تأكيد حضور ${student?.fullName.ar} بالـ QR.`,
     });
     return { ok: true, student };
   };
 
-  const markAttendanceManual = (studentId: string, status: AttendanceStatus) => {
+  const markAttendanceManual = (buildingId: string, studentId: string, status: AttendanceStatus) => {
+    const session = state.attendanceSessions.find((s) => s.buildingId === buildingId && s.status === "Open");
+    if (!session) return;
     setState((prev) => ({
       ...prev,
-      attendanceSession: {
-        ...prev.attendanceSession,
-        records: prev.attendanceSession.records.map((r) =>
-          r.studentId === studentId ? { ...r, status, verifiedAt: nowStamp() } : r
-        ),
-      },
+      attendanceSessions: prev.attendanceSessions.map((s) =>
+        s.id === session.id
+          ? {
+              ...s,
+              records: s.records.map((r) =>
+                r.studentId === studentId ? { ...r, status, verifiedAt: nowStamp() } : r
+              ),
+            }
+          : s
+      ),
     }));
-    const stu = state.students.find((s) => s.id === studentId);
-    pushToast("info", {
-      en: `Updated ${stu?.fullName.en} attendance status (${status.replace("_", " ")}).`,
-      ar: `تم تحديث حالة حضور الطالب ${stu?.fullName.ar}.`,
-    });
   };
 
-  const closeAttendanceSessionAndReconcile = (): ReconciliationReport => {
+  const closeAttendanceSessionAndReconcile = (buildingId: string): ReconciliationReport | null => {
+    const session = state.attendanceSessions.find((s) => s.buildingId === buildingId && s.status === "Open");
+    if (!session) return null;
+
     const closedAt = nowStamp();
-    // 1. Finalize all NotMarked -> Absent_Unauthorized
-    const finalizedRecords = state.attendanceSession.records.map((r) =>
+    const tomorrow = getTomorrowDate();
+    const finalizedRecords = session.records.map((r) =>
       r.status === "NotMarked" ? { ...r, status: "Absent_Unauthorized" as AttendanceStatus } : r
     );
 
@@ -602,7 +1128,6 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     let unexcusedForfeitedPoints = 0;
     let violationsLogged = 0;
 
-    // 2. Auto-Reconciliation Engine (FR-27..FR-30)
     for (const rec of finalizedRecords) {
       if (rec.status !== "Excused_Leave" && rec.status !== "Absent_Unauthorized") continue;
       const stuIdx = updatedStudents.findIndex((s) => s.id === rec.studentId);
@@ -610,7 +1135,7 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const stu = updatedStudents[stuIdx];
 
       const bkIdx = updatedBookings.findIndex(
-        (b) => b.studentId === rec.studentId && b.bookingDate === "2026-12-29" && b.status === "Confirmed"
+        (b) => b.studentId === rec.studentId && b.bookingDate === tomorrow && b.status === "Confirmed"
       );
 
       if (rec.status === "Excused_Leave" && bkIdx !== -1) {
@@ -622,19 +1147,15 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         excusedRefundedPoints += bk.totalPointsCost;
 
         newLedgerEntries.push({
-          id: `TX-RF-${Date.now().toString().slice(-4)}-${stuIdx}`,
+          id: `TX-RF-${Date.now().toString().slice(-5)}-${stuIdx}`,
           studentId: stu.id,
           txType: "Leave_Refund_Credit",
           pointsDelta: bk.totalPointsCost,
           balanceAfter: refundedBal,
           referenceId: bk.id,
-          notes: {
-            en: "Auto-Reconciliation: Approved leave — tomorrow's meal cancelled & points refunded",
-            ar: "المطابقة التلقائية: إجازة معتمدة — إلغاء وجبة الغد ورد كامل النقاط",
-          },
+          notes: { en: "Approved leave — tomorrow's meal refunded", ar: "إجازة معتمدة — رد نقاط وجبة الغد" },
           createdAt: closedAt,
         });
-
         details.push({
           studentId: stu.id,
           studentName: stu.fullName,
@@ -654,19 +1175,18 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           unexcusedForfeitedPoints += forfeited;
 
           newLedgerEntries.push({
-            id: `TX-PN-${Date.now().toString().slice(-4)}-${stuIdx}`,
+            id: `TX-PN-${Date.now().toString().slice(-5)}-${stuIdx}`,
             studentId: stu.id,
             txType: "Absence_Penalty_Forfeit",
             pointsDelta: 0,
             balanceAfter: stu.pointsBalance,
             referenceId: bk.id,
             notes: {
-              en: `Auto-Reconciliation Penalty: Unexcused absence — ${forfeited} booked pts forfeited`,
-              ar: `غرامة المطابقة التلقائية: غياب بدون إذن — مصادرة ${forfeited} نقطة محجوزة`,
+              en: `Unexcused absence — ${forfeited} booked pts forfeited`,
+              ar: `غياب بدون إذن — مصادرة ${forfeited} نقطة محجوزة`,
             },
             createdAt: closedAt,
           });
-
           details.push({
             studentId: stu.id,
             studentName: stu.fullName,
@@ -675,22 +1195,16 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             bookingId: bk.id,
           });
         }
-
         violationsLogged += 1;
         newViolations.push({
-          id: `VIO-${Date.now().toString().slice(-4)}-${stuIdx}`,
+          id: `VIO-${Date.now().toString().slice(-5)}-${stuIdx}`,
           studentId: stu.id,
-          date: state.attendanceSession.sessionDate,
+          buildingId,
+          date: session.sessionDate,
           forfeitedPoints: forfeited,
           notes: {
-            en:
-              forfeited > 0
-                ? `Unauthorized overnight absence — booking ${bookingRef} cancelled & ${forfeited} pts forfeited`
-                : "Unauthorized overnight absence recorded on student conduct file",
-            ar:
-              forfeited > 0
-                ? `غياب ليلي بدون إذن — إلغاء الحجز ${bookingRef} ومصادرة ${forfeited} نقطة`
-                : "تسجيل مخالفة غياب ليلي بدون إذن في سجل الطالب",
+            en: forfeited > 0 ? `Unexcused absence (${bookingRef} cancelled)` : "Unexcused overnight absence",
+            ar: forfeited > 0 ? `غياب بدون إذن (إلغاء ${bookingRef})` : "غياب ليلي بدون إذن",
           },
           createdAt: closedAt,
         });
@@ -698,7 +1212,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     const report: ReconciliationReport = {
-      sessionId: state.attendanceSession.id,
+      sessionId: session.id,
+      buildingId,
       closedAt,
       excusedCancelledCount,
       excusedRefundedPoints,
@@ -714,42 +1229,120 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       mealBookings: updatedBookings,
       ledger: [...newLedgerEntries, ...prev.ledger],
       violations: [...newViolations, ...prev.violations],
-      attendanceSession: {
-        ...prev.attendanceSession,
-        status: "Closed",
-        closedAt,
-        records: finalizedRecords,
-      },
+      attendanceSessions: prev.attendanceSessions.map((s) =>
+        s.id === session.id ? { ...s, status: "Closed", closedAt, records: finalizedRecords } : s
+      ),
       lastReconciliation: report,
     }));
 
     pushToast("success", {
-      en: `Roll call closed! Tomorrow's kitchen counts updated.`,
-      ar: `تم إغلاق التمام الليلي وتحديث كميات المطبخ تلقائياً.`,
+      en: "Roll call closed & tomorrow's kitchen totals updated.",
+      ar: "تم إغلاق التمام الليلي وتحديث كميات المطبخ تلقائياً.",
     });
-
     return report;
   };
 
-  const payInvoiceFawry = (invoiceId: string) => {
+  // ================= BILLING, MAINTENANCE, FINES & CLEARANCE =================
+  const generateMonthlyInvoices = (billingMonth: string): number => {
+    const allocated = state.students.filter((s) => s.buildingId && s.apartmentId);
+    const created: MonthlyInvoice[] = [];
+    const conversionLedger: WalletLedgerEntry[] = [];
+    const updatedStudents = [...state.students];
+
+    for (let i = 0; i < allocated.length; i++) {
+      const stu = allocated[i];
+      const already = state.invoices.some((inv) => inv.studentId === stu.id && inv.billingMonth === billingMonth);
+      if (already) continue;
+
+      const bld = state.buildings.find((b) => b.id === stu.buildingId);
+      const baseFeeX = bld?.baseMonthlyFee ?? 1200;
+      const savedPointsCount = Math.max(0, stu.pointsBalance);
+      const rawDiscount = Math.round(savedPointsCount * state.settings.pointToEgpRate);
+      const savedPointsValueY = Math.min(baseFeeX, rawDiscount);
+      const netFee = Math.max(0, baseFeeX - savedPointsValueY);
+      const invId = `INV-${billingMonth}-${String(state.invoices.length + created.length + 1).padStart(3, "0")}`;
+
+      created.push({
+        id: invId,
+        studentId: stu.id,
+        billingMonth,
+        baseFeeX,
+        savedPointsCount,
+        savedPointsValueY,
+        netFee,
+        fawryReferenceCode: generateFawryCode(),
+        paymentStatus: "Unpaid",
+        dueDate: `${billingMonth}-05`,
+      });
+
+      if (savedPointsCount > 0) {
+        const sIdx = updatedStudents.findIndex((x) => x.id === stu.id);
+        if (sIdx !== -1) {
+          updatedStudents[sIdx] = { ...updatedStudents[sIdx], pointsBalance: 0 };
+          conversionLedger.push({
+            id: `TX-CV-${Date.now().toString().slice(-5)}-${i}`,
+            studentId: stu.id,
+            txType: "Month_End_Discount_Conversion",
+            pointsDelta: -savedPointsCount,
+            balanceAfter: 0,
+            referenceId: invId,
+            notes: {
+              en: `Converted ${savedPointsCount} saved pts into ${savedPointsValueY} EGP discount`,
+              ar: `تحويل ${savedPointsCount} نقطة موفرة إلى خصم ${savedPointsValueY} ج.م`,
+            },
+            createdAt: nowStamp(),
+          });
+        }
+      }
+    }
+
+    if (created.length === 0) {
+      pushToast("info", {
+        en: "Invoices already exist for all allocated students for this month.",
+        ar: "الفواتير صادرة بالفعل لجميع الطلاب المسكّنين لهذا الشهر.",
+      });
+      return 0;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      students: updatedStudents,
+      invoices: [...created, ...prev.invoices],
+      ledger: [...conversionLedger, ...prev.ledger],
+      clearances: prev.clearances.map((c) =>
+        created.some((inv) => inv.studentId === c.studentId) && c.status !== "Cleared"
+          ? { ...c, status: "Blocked" }
+          : c
+      ),
+    }));
+
+    pushToast("success", {
+      en: `Generated ${created.length} monthly invoice(s) for ${billingMonth}.`,
+      ar: `تم إصدار ${created.length} فاتورة لشهر ${billingMonth}.`,
+    });
+    return created.length;
+  };
+
+  const confirmInvoicePayment = (invoiceId: string) => {
     const inv = state.invoices.find((i) => i.id === invoiceId);
     if (!inv || inv.paymentStatus === "Paid") return;
     const stu = state.students.find((s) => s.id === inv.studentId);
     if (!stu) return;
 
     const paidAt = nowStamp();
-    const newBal = stu.pointsBalance + MONTHLY_POINTS_ALLOWANCE;
+    const allowance = state.settings.monthlyPointsAllowance;
+    const newBal = stu.pointsBalance + allowance;
 
     const ledgerEntry: WalletLedgerEntry = {
-      id: `TX-FW-${Date.now().toString().slice(-5)}`,
+      id: `TX-FW-${Date.now().toString().slice(-6)}`,
       studentId: stu.id,
       txType: "Monthly_Credit",
-      pointsDelta: MONTHLY_POINTS_ALLOWANCE,
+      pointsDelta: allowance,
       balanceAfter: newBal,
       referenceId: inv.fawryReferenceCode,
       notes: {
-        en: `Fawry Webhook Verified (${inv.netFee} EGP) — +${MONTHLY_POINTS_ALLOWANCE} pts credited`,
-        ar: `تأكيد سداد فوري (${inv.netFee} ج.م) — إضافة +${MONTHLY_POINTS_ALLOWANCE} نقطة للمحفظة`,
+        en: `Monthly payment confirmed (${inv.netFee} EGP) — +${allowance} pts`,
+        ar: `تأكيد سداد فوري (${inv.netFee} ج.م) — إضافة +${allowance} نقطة`,
       },
       createdAt: paidAt,
     };
@@ -774,12 +1367,12 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
 
     pushToast("success", {
-      en: `Payment confirmed! +${MONTHLY_POINTS_ALLOWANCE} pts added to your wallet.`,
-      ar: `تم تأكيد الدفع وإضافة +${MONTHLY_POINTS_ALLOWANCE} نقطة إلى محفظتك.`,
+      en: `Payment confirmed & +${allowance} pts credited.`,
+      ar: `تم تأكيد الدفع وإضافة +${allowance} نقطة.`,
     });
   };
 
-  const payFineFawry = (fineId: string) => {
+  const confirmFinePayment = (fineId: string) => {
     const fine = state.fines.find((f) => f.id === fineId);
     if (!fine || fine.isPaid) return;
     const paidAt = nowStamp();
@@ -797,10 +1390,7 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ),
       };
     });
-    pushToast("success", {
-      en: `Damage fine ${fineId} settled via Fawry.`,
-      ar: `تم سداد غرامة التلفيات ${fineId} عبر فوري بنجاح.`,
-    });
+    pushToast("success", { en: "Damage fine settled.", ar: "تم سداد غرامة التلفيات." });
   };
 
   const submitMaintenanceTicket = (
@@ -808,27 +1398,28 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     category: MaintenanceTicket["category"],
     descriptionText: string,
     priority: MaintenanceTicket["priority"],
-    hasPhoto: boolean
+    photoDataUrl?: string
   ) => {
     const stu = state.students.find((s) => s.id === studentId);
     const apt = state.apartments.find((a) => a.id === stu?.apartmentId);
+    if (!stu || !stu.buildingId || !apt) {
+      pushToast("error", { en: "You must be assigned to an apartment first.", ar: "يجب تسكينك في شقة أولاً." });
+      return;
+    }
     const ticket: MaintenanceTicket = {
-      id: `CMP-${Math.floor(1050 + Math.random() * 8900)}`,
+      id: `CMP-${Date.now().toString().slice(-5)}`,
       studentId,
-      buildingId: stu?.buildingId ?? "bld-karnak",
-      apartmentNumber: apt?.apartmentNumber ?? "204",
+      buildingId: stu.buildingId,
+      apartmentNumber: apt.apartmentNumber,
       category,
       description: { en: descriptionText, ar: descriptionText },
       priority,
       status: "Pending",
-      hasPhoto,
+      photoDataUrl,
       createdAt: nowStamp(),
     };
     setState((prev) => ({ ...prev, tickets: [ticket, ...prev.tickets] }));
-    pushToast("success", {
-      en: `Maintenance ticket ${ticket.id} submitted for Apt ${ticket.apartmentNumber}.`,
-      ar: `تم تسجيل بلاغ الصيانة ${ticket.id} للشقة ${ticket.apartmentNumber}.`,
-    });
+    pushToast("success", { en: `Ticket ${ticket.id} submitted.`, ar: `تم إرسال البلاغ ${ticket.id}.` });
   };
 
   const updateTicketStatus = (ticketId: string, status: MaintenanceTicket["status"]) => {
@@ -840,22 +1431,22 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           : tk
       ),
     }));
-    pushToast("info", {
-      en: `Ticket ${ticketId} marked as ${status}.`,
-      ar: `تم تحديث حالة البلاغ ${ticketId}.`,
-    });
+    pushToast("info", { en: `Ticket status updated.`, ar: `تم تحديث حالة البلاغ.` });
   };
 
-  const recordDamageFine = (studentId: string, descriptionText: string, amount: number) => {
+  const recordDamageFine = (studentId: string, descriptionText: string, amount: number, photoDataUrl?: string) => {
     const stu = state.students.find((s) => s.id === studentId);
     const apt = state.apartments.find((a) => a.id === stu?.apartmentId);
+    if (!stu || !stu.buildingId) return;
     const fine: DamageFine = {
-      id: `FN-${Math.floor(310 + Math.random() * 680)}`,
+      id: `FN-${Date.now().toString().slice(-5)}`,
       studentId,
-      apartmentNumber: apt?.apartmentNumber ?? "204",
+      buildingId: stu.buildingId,
+      apartmentNumber: apt?.apartmentNumber ?? "—",
       description: { en: descriptionText, ar: descriptionText },
-      amount,
-      fawryReferenceCode: `9899 ${Math.floor(1000 + Math.random() * 8999)} ${Math.floor(1000 + Math.random() * 8999)}`,
+      amount: Math.max(10, amount),
+      fawryReferenceCode: generateFawryCode(),
+      photoDataUrl,
       isPaid: false,
       issuedAt: nowStamp(),
     };
@@ -867,8 +1458,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ),
     }));
     pushToast("warning", {
-      en: `Damage fine (${amount} EGP) recorded — Student's Electronic Clearance is now automatically BLOCKED.`,
-      ar: `تم تسجيل غرامة تلفيات (${amount} ج.م) — تم إيقاف إخلاء الطرف الإلكتروني تلقائياً لحين السداد.`,
+      en: "Damage fine recorded. Clearance is blocked until settled.",
+      ar: "تم تسجيل غرامة التلفيات وإيقاف إخلاء الطرف لحين السداد.",
     });
   };
 
@@ -877,175 +1468,110 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const hasUnpaidFine = state.fines.some((f) => f.studentId === studentId && !f.isPaid);
     if (hasUnpaidInv || hasUnpaidFine) {
       pushToast("error", {
-        en: "Cannot approve clearance — student has unpaid bills or fines.",
+        en: "Cannot approve clearance — unpaid bills or fines remain.",
         ar: "لا يمكن اعتماد إخلاء الطرف لوجود فواتير أو غرامات غير مسددة.",
       });
-      return {
-        ok: false,
-        reason: { en: "Unpaid bills or fines.", ar: "توجد مستحقات غير مسددة." },
-      };
+      return { ok: false };
     }
-
     const stu = state.students.find((s) => s.id === studentId);
-    const code = `CLR-LUX-2026-${stu?.universityId.split("/")[1] || "9901"}`;
+    const code = `CLR-LUX-${new Date().getFullYear()}-${stu?.universityId.split("/")[1] || Date.now().toString().slice(-4)}`;
     setState((prev) => ({
       ...prev,
       clearances: prev.clearances.map((c) =>
         c.studentId === studentId ? { ...c, status: "Cleared", issuedAt: nowStamp(), certificateCode: code } : c
       ),
     }));
-    pushToast("success", {
-      en: `Electronic Clearance Certificate ${code} issued!`,
-      ar: `تم إصدار شهادة إخلاء الطرف الإلكتروني ${code} بنجاح.`,
-    });
+    pushToast("success", { en: `Clearance ${code} issued.`, ar: `تم إصدار شهادة إخلاء الطرف ${code}.` });
     return { ok: true };
   };
 
-  const toggleSupervisorDelegation = (userId: string) => {
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.map((u) =>
-        u.id === userId ? { ...u, canManageStudents: !u.canManageStudents } : u
-      ),
-    }));
-    pushToast("info", {
-      en: "Supervisor permissions updated.",
-      ar: "تم تحديث صلاحيات مشرف المبنى.",
-    });
+  // ================= SETTINGS & BACKUP =================
+  const updateSettings = (patch: Partial<SystemSettings>) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+    pushToast("success", { en: "Settings saved.", ar: "تم حفظ الإعدادات." });
   };
 
-  const createStudentAccount = (
-    nameEn: string,
-    nameAr: string,
-    nationalId: string,
-    collegeEn: string,
-    collegeAr: string
-  ) => {
-    const idNum = state.students.length + 1;
-    const stuId = `stu-${idNum}`;
-    const usrId = `usr-student-${idNum}`;
-    const uniId = `2026/${12000 + idNum}`;
-    const initials = nameEn
-      .split(" ")
-      .map((p) => p[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase();
+  const exportSystemBackup = () => JSON.stringify(state, null, 2);
 
-    const newUser: UserAccount = {
-      id: usrId,
-      usernameOrNid: nationalId,
-      email: `${nameEn.toLowerCase().replace(/\s+/g, ".")}@luxor.edu.eg`,
-      fullName: { en: nameEn, ar: nameAr || nameEn },
-      role: "student",
-      isActive: true,
-      studentId: stuId,
-      avatarInitials: initials || "ST",
-      avatarBg: "#0d9488",
-    };
-
-    const newStudent: StudentProfile = {
-      id: stuId,
-      userId: usrId,
-      universityId: uniId,
-      nationalId,
-      fullName: { en: nameEn, ar: nameAr || nameEn },
-      college: { en: collegeEn, ar: collegeAr || collegeEn },
-      academicLevel: { en: "First Year", ar: "الفرقة الأولى" },
-      academicYear: "2026/2027",
-      gender: "M",
-      phone: "0100 000 0000",
-      email: newUser.email,
-      governorate: { en: "Qena", ar: "قنا" },
-      city: { en: "Qena", ar: "قنا" },
-      distanceKm: 70,
-      academicScore: 89.0,
-      guardianName: { en: "Guardian", ar: "ولي الأمر" },
-      guardianRelation: { en: "Father", ar: "الأب" },
-      guardianPhone: "0100 111 2222",
-      admissionStatus: "Accepted",
-      buildingId: "bld-karnak",
-      apartmentId: "apt-k-102",
-      pointsBalance: 1800,
-      monthlyAllowance: 1800,
-      avatarInitials: initials || "ST",
-      avatarBg: "#0d9488",
-    };
-
-    setState((prev) => ({
-      ...prev,
-      users: [...prev.users, newUser],
-      students: [...prev.students, newStudent],
-      clearances: [...prev.clearances, { studentId: stuId, academicYear: "2026/2027", status: "Pending" }],
-    }));
-
-    pushToast("success", {
-      en: `Provisioned Login-Only account for ${nameEn} (ID: ${uniId}).`,
-      ar: `تم إنشاء حساب الطالب ${nameAr || nameEn} بنجاح (الرقم الجامعي: ${uniId}).`,
-    });
+  const importSystemBackup = (json: string): boolean => {
+    try {
+      const parsed = JSON.parse(json) as PersistedState;
+      if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.buildings)) {
+        throw new Error("Invalid backup");
+      }
+      setState(parsed);
+      pushToast("success", { en: "System data restored from backup.", ar: "تم استعادة بيانات النظام بنجاح." });
+      return true;
+    } catch {
+      pushToast("error", { en: "Invalid backup JSON file.", ar: "ملف النسخة الاحتياطية غير صالح." });
+      return false;
+    }
   };
 
-  const updateMenuPrice = (componentId: string, newPrice: number) => {
-    setState((prev) => ({
-      ...prev,
-      menuComponents: prev.menuComponents.map((c) =>
-        c.id === componentId ? { ...c, pointPrice: Math.max(5, newPrice) } : c
-      ),
-    }));
-    pushToast("info", {
-      en: "Menu price updated.",
-      ar: "تم تحديث سعر الوجبة.",
-    });
+  const wipeAllData = () => {
+    const empty = getEmptyProductionState();
+    setState(empty);
+    setCurrentUserId(INITIAL_ADMIN_USER.id);
+    setActiveTab("admin-dashboard");
+    pushToast("info", { en: "All system data cleared back to zero.", ar: "تم تصفير جميع بيانات النظام بنجاح." });
   };
 
-  const reviewApplicant = (applicantId: string, status: "Accepted" | "Rejected") => {
-    setState((prev) => ({
-      ...prev,
-      applicants: prev.applicants.map((a) => (a.id === applicantId ? { ...a, status } : a)),
-    }));
-    pushToast("success", {
-      en: `Applicant ${applicantId} marked as ${status}.`,
-      ar: status === "Accepted" ? `تم قبول طلب التسكين ${applicantId}.` : `تم رفض طلب التسكين ${applicantId}.`,
-    });
-  };
-
-  const value: ShamelContextValue = {
-    ...state,
-    lang,
-    setLang,
-    toggleLang,
-    t,
-    currentUser,
-    activeTab,
-    setActiveTab,
-    toasts,
-    pushToast,
-    loginAsRole,
-    loginWithCredentials,
-    logout,
-    resetDemo,
-    selectApartment,
-    bookDailyMeal,
-    serveMealByCode,
-    submitLeavePermit,
-    reviewLeavePermit,
-    openAttendanceSession,
-    verifyAttendanceCode,
-    markAttendanceManual,
-    closeAttendanceSessionAndReconcile,
-    payInvoiceFawry,
-    payFineFawry,
-    submitMaintenanceTicket,
-    updateTicketStatus,
-    recordDamageFine,
-    issueClearance,
-    toggleSupervisorDelegation,
-    createStudentAccount,
-    updateMenuPrice,
-    reviewApplicant,
-  };
-
-  return <ShamelContext.Provider value={value}>{children}</ShamelContext.Provider>;
+  return (
+    <ShamelContext.Provider
+      value={{
+        ...state,
+        lang,
+        setLang,
+        toggleLang,
+        t,
+        currentUser,
+        activeTab,
+        setActiveTab,
+        toasts,
+        pushToast,
+        loginWithCredentials,
+        logout,
+        changeOwnPassword,
+        submitHousingApplication,
+        createBuilding,
+        deleteBuilding,
+        createApartment,
+        deleteApartment,
+        autoAssignUnallocatedStudents,
+        reviewApplicant,
+        createStaffAccount,
+        createStudentAccount,
+        toggleUserActive,
+        toggleSupervisorDelegation,
+        resetUserPassword,
+        createMenuComponent,
+        updateMenuPrice,
+        deleteMenuComponent,
+        generateMonthlyInvoices,
+        confirmInvoicePayment,
+        updateSettings,
+        exportSystemBackup,
+        importSystemBackup,
+        wipeAllData,
+        selectApartment,
+        bookDailyMeal,
+        submitLeavePermit,
+        submitMaintenanceTicket,
+        confirmFinePayment,
+        reviewLeavePermit,
+        openAttendanceSession,
+        verifyAttendanceCode,
+        markAttendanceManual,
+        closeAttendanceSessionAndReconcile,
+        updateTicketStatus,
+        recordDamageFine,
+        issueClearance,
+        serveMealByCode,
+      }}
+    >
+      {children}
+    </ShamelContext.Provider>
+  );
 };
 
 export const useShamel = () => {

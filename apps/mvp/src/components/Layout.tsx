@@ -6,12 +6,13 @@ import {
   CreditCard,
   FileCheck2,
   Home,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
   QrCode,
-  RotateCcw,
+  Settings,
   Sparkles,
   Ticket,
   User,
@@ -34,31 +35,33 @@ interface NavItem {
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
     currentUser,
-    users,
     activeTab,
     setActiveTab,
     lang,
     toggleLang,
     t,
-    loginAsRole,
     logout,
-    resetDemo,
+    changeOwnPassword,
     toasts,
     students,
     leavePermits,
     mealBookings,
     tickets,
-    attendanceSession,
+    attendanceSessions,
+    applicants,
   } = useShamel();
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pwdModal, setPwdModal] = useState(false);
+  const [curPwd, setCurPwd] = useState("");
+  const [newPwd, setNewPwd] = useState("");
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setAccountMenuOpen(false);
+        setMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClick);
@@ -68,9 +71,23 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   if (!currentUser) return <>{children}</>;
 
   const currentStudent = students.find((s) => s.id === currentUser.studentId);
-  const pendingLeaves = leavePermits.filter((p) => p.status === "Pending").length;
+  const supBuildingId = currentUser.assignedBuildingId;
+
+  const studentHasOpenSession = Boolean(
+    currentStudent?.buildingId &&
+      attendanceSessions.some((s) => s.buildingId === currentStudent.buildingId && s.status === "Open")
+  );
+  const supHasOpenSession = Boolean(
+    supBuildingId && attendanceSessions.some((s) => s.buildingId === supBuildingId && s.status === "Open")
+  );
+  const supPendingLeaves = leavePermits.filter(
+    (p) => p.status === "Pending" && (!supBuildingId || p.buildingId === supBuildingId)
+  ).length;
+  const supOpenTickets = tickets.filter(
+    (tk) => tk.status !== "Resolved" && (!supBuildingId || tk.buildingId === supBuildingId)
+  ).length;
   const confirmedMeals = mealBookings.filter((b) => b.status === "Confirmed").length;
-  const openTickets = tickets.filter((tk) => tk.status !== "Resolved").length;
+  const pendingApps = applicants.filter((a) => a.status === "Pending").length;
 
   const navByRole: Record<Role, NavItem[]> = {
     student: [
@@ -80,13 +97,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         id: "student-meals",
         label: { en: "Meals & QR", ar: "الوجبات" },
         icon: UtensilsCrossed,
-        badge: mealBookings.some((b) => b.studentId === currentStudent?.id && b.status === "Confirmed") ? 1 : undefined,
       },
       {
         id: "student-attendance",
         label: { en: "Attendance", ar: "التمام والإجازات" },
         icon: Moon,
-        badge: attendanceSession.status === "Open" ? "LIVE" : undefined,
+        badge: studentHasOpenSession ? "LIVE" : undefined,
       },
       { id: "student-billing", label: { en: "Payments", ar: "المدفوعات" }, icon: CreditCard },
       { id: "student-maintenance", label: { en: "Maintenance", ar: "الصيانة" }, icon: Wrench },
@@ -98,19 +114,19 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         id: "sup-attendance",
         label: { en: "Night Roll Call", ar: "التمام الليلي" },
         icon: QrCode,
-        badge: attendanceSession.status === "Open" ? "OPEN" : undefined,
+        badge: supHasOpenSession ? "OPEN" : undefined,
       },
       {
         id: "sup-leaves",
         label: { en: "Leaves", ar: "الإجازات" },
         icon: ClipboardCheck,
-        badge: pendingLeaves || undefined,
+        badge: supPendingLeaves || undefined,
       },
       {
         id: "sup-inspection",
         label: { en: "Building Ops", ar: "الصيانة والإخلاء" },
         icon: FileCheck2,
-        badge: openTickets || undefined,
+        badge: supOpenTickets || undefined,
       },
     ],
     cafeteria: [
@@ -124,8 +140,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     ],
     admin: [
       { id: "admin-dashboard", label: { en: "Overview", ar: "نظرة عامة" }, icon: LayoutDashboard },
-      { id: "admin-admission", label: { en: "Admissions", ar: "القبول" }, icon: Sparkles },
-      { id: "admin-management", label: { en: "Management", ar: "الإدارة" }, icon: Users },
+      { id: "admin-buildings", label: { en: "Buildings", ar: "المباني والشقق" }, icon: Building2 },
+      {
+        id: "admin-admission",
+        label: { en: "Admissions", ar: "طلبات القبول" },
+        icon: Sparkles,
+        badge: pendingApps || undefined,
+      },
+      { id: "admin-management", label: { en: "Management", ar: "الإدارة والمالية" }, icon: Users },
+      { id: "admin-settings", label: { en: "Settings", ar: "الإعدادات" }, icon: Settings },
     ],
   };
 
@@ -137,6 +160,15 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     supervisor: { en: "Supervisor", ar: "مشرف مبنى" },
     cafeteria: { en: "Cafeteria", ar: "المطعم" },
     admin: { en: "Admin", ar: "الإدارة" },
+  };
+
+  const handlePasswordChange = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (changeOwnPassword(curPwd, newPwd)) {
+      setCurPwd("");
+      setNewPwd("");
+      setPwdModal(false);
+    }
   };
 
   const sidebarContent = (
@@ -190,15 +222,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         })}
       </nav>
 
-      {/* Clean User Card */}
       <div className="p-4 border-t border-white/10">
         <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white/8">
-          <div
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold text-white shrink-0"
-            style={{ backgroundColor: currentUser.avatarBg }}
-          >
-            {currentUser.avatarInitials}
-          </div>
+          {currentStudent?.photoDataUrl ? (
+            <img
+              src={currentStudent.photoDataUrl}
+              alt={currentUser.fullName.en}
+              className="w-9 h-9 rounded-lg object-cover shrink-0"
+            />
+          ) : (
+            <div
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold text-white shrink-0"
+              style={{ backgroundColor: currentUser.avatarBg }}
+            >
+              {currentUser.avatarInitials}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-white truncate">{t(currentUser.fullName)}</div>
             <div className="text-[11px] text-slate-300 truncate">{t(roleLabels[currentUser.role])}</div>
@@ -228,7 +267,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Ultra-Clean Minimal Top Bar */}
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-[#e5e9f2] px-4 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -244,11 +282,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Clean Switch-Account Menu (friendly for normal testers, zero dev clutter) */}
+            {/* Production Account Menu (NO demo switcher) */}
             <div className="relative" ref={menuRef}>
               <button
                 type="button"
-                onClick={() => setAccountMenuOpen((o) => !o)}
+                onClick={() => setMenuOpen((o) => !o)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#f4f6fb] hover:bg-slate-100 border border-[#e5e9f2] text-xs font-semibold text-slate-800 cursor-pointer"
               >
                 <span
@@ -257,64 +295,35 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 >
                   {currentUser.avatarInitials}
                 </span>
-                <span className="hidden sm:inline">{t(roleLabels[currentUser.role])}</span>
+                <span className="hidden sm:inline">{t(currentUser.fullName)}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
               </button>
 
-              {accountMenuOpen && (
+              {menuOpen && (
                 <div
-                  className={`absolute mt-2 w-64 bg-white rounded-2xl border border-[#e5e9f2] shadow-xl p-2 z-50 ${
+                  className={`absolute mt-2 w-56 bg-white rounded-2xl border border-[#e5e9f2] shadow-xl p-2 z-50 ${
                     lang === "ar" ? "left-0" : "right-0"
                   }`}
                 >
-                  <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400">
-                    {lang === "ar" ? "تبديل الحساب للتجربة" : "Switch Test Account"}
+                  <div className="px-3 py-2 border-b border-slate-100">
+                    <div className="text-xs font-bold text-slate-900 truncate">{t(currentUser.fullName)}</div>
+                    <div className="text-[11px] text-slate-400 truncate">{currentUser.email}</div>
                   </div>
-                  {(["student", "supervisor", "cafeteria", "admin"] as Role[]).map((r) => {
-                    const u = users.find((x) => x.role === r);
-                    if (!u) return null;
-                    const active = currentUser.role === r;
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => {
-                          loginAsRole(r);
-                          setAccountMenuOpen(false);
-                        }}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-start text-xs transition-colors cursor-pointer ${
-                          active ? "bg-[#eef2ff] text-[#1a234e] font-bold" : "hover:bg-slate-50 text-slate-700"
-                        }`}
-                      >
-                        <span
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-bold text-white shrink-0"
-                          style={{ backgroundColor: u.avatarBg }}
-                        >
-                          {u.avatarInitials}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate font-semibold">{t(u.fullName)}</div>
-                          <div className="text-[10px] text-slate-400 truncate">{t(roleLabels[r])}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                  <div className="my-1.5 border-t border-slate-100" />
                   <button
                     type="button"
                     onClick={() => {
-                      resetDemo();
-                      setAccountMenuOpen(false);
+                      setMenuOpen(false);
+                      setPwdModal(true);
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    className="w-full mt-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    {lang === "ar" ? "إعادة ضبط البيانات" : "Reset Demo Data"}
+                    <KeyRound className="w-3.5 h-3.5" />
+                    {lang === "ar" ? "تغيير كلمة المرور" : "Change Password"}
                   </button>
                   <button
                     type="button"
                     onClick={() => {
-                      setAccountMenuOpen(false);
+                      setMenuOpen(false);
                       logout();
                     }}
                     className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
@@ -326,7 +335,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               )}
             </div>
 
-            {/* Clean Language Switcher */}
             <button
               type="button"
               onClick={toggleLang}
@@ -353,7 +361,47 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <main className="flex-1 p-4 lg:p-8 max-w-[1280px] w-full mx-auto">{children}</main>
       </div>
 
-      {/* Minimal Toast Stack */}
+      {/* Change Password Modal */}
+      {pwdModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#e5e9f2] max-w-sm w-full p-6 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-bold text-slate-900">
+                {lang === "ar" ? "تغيير كلمة المرور" : "Change Password"}
+              </h3>
+              <button type="button" onClick={() => setPwdModal(false)} className="p-1 text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handlePasswordChange} className="space-y-3">
+              <input
+                type="password"
+                required
+                value={curPwd}
+                onChange={(e) => setCurPwd(e.target.value)}
+                placeholder={lang === "ar" ? "كلمة المرور الحالية" : "Current password"}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e9f2] text-sm"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newPwd}
+                onChange={(e) => setNewPwd(e.target.value)}
+                placeholder={lang === "ar" ? "كلمة المرور الجديدة" : "New password (min 6 chars)"}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e9f2] text-sm"
+              />
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-[#1e2a63] text-white text-sm font-bold cursor-pointer"
+              >
+                {lang === "ar" ? "حفظ" : "Save"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       <div
         className={`fixed bottom-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] ${
           lang === "ar" ? "left-5" : "right-5"

@@ -1,18 +1,24 @@
 import React, { useState } from "react";
 import { CalendarDays, CheckCircle2, Moon, Plus, X } from "lucide-react";
 import { QrCodeVisual } from "../../components/QrCodeVisual";
-import { useShamel } from "../../store/ShamelContext";
+import { getTodayDate, getTomorrowDate, useShamel } from "../../store/ShamelContext";
 
 export const StudentAttendanceLeavesView: React.FC = () => {
-  const { currentUser, students, attendanceSession, leavePermits, lang, t, submitLeavePermit } = useShamel();
-  const student = students.find((s) => s.id === currentUser?.studentId) ?? students[0];
-  const myRecord = attendanceSession.records.find((r) => r.studentId === student.id);
+  const { currentUser, students, attendanceSessions, leavePermits, lang, t, submitLeavePermit } = useShamel();
+  const student = students.find((s) => s.id === currentUser?.studentId);
+  if (!student) return null;
+
+  const latestSession = student.buildingId
+    ? attendanceSessions.find((s) => s.buildingId === student.buildingId && s.status === "Open") ??
+      attendanceSessions.find((s) => s.buildingId === student.buildingId)
+    : undefined;
+  const myRecord = latestSession?.records.find((r) => r.studentId === student.id);
   const myPermits = leavePermits.filter((p) => p.studentId === student.id);
 
   const [tab, setTab] = useState<"qr" | "leaves">("qr");
   const [modalOpen, setModalOpen] = useState(false);
-  const [startDate, setStartDate] = useState("2027-01-02");
-  const [endDate, setEndDate] = useState("2027-01-04");
+  const [startDate, setStartDate] = useState(getTodayDate());
+  const [endDate, setEndDate] = useState(getTomorrowDate());
   const [reason, setReason] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -53,7 +59,7 @@ export const StudentAttendanceLeavesView: React.FC = () => {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="px-4 py-2 rounded-xl bg-[#1e2a63] hover:bg-[#151e49] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 rounded-xl bg-[#1e2a63] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {lang === "ar" ? "طلب إجازة" : "Request Leave"}
@@ -62,64 +68,53 @@ export const StudentAttendanceLeavesView: React.FC = () => {
 
       {tab === "qr" ? (
         <div className="max-w-md mx-auto bg-white rounded-3xl border border-[#e5e9f2] p-6 text-center space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">28 Dec 2026</span>
-            <span
-              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                attendanceSession.status === "Open"
-                  ? "bg-emerald-50 text-emerald-700"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              {attendanceSession.status === "Open"
-                ? lang === "ar"
-                  ? "مفتوحة الآن"
-                  : "Open"
-                : lang === "ar"
-                ? "مغلقة"
-                : "Closed"}
-            </span>
-          </div>
-
-          {myRecord?.tempQrToken ? (
-            <>
-              <div className="flex justify-center">
-                <QrCodeVisual
-                  token={myRecord.tempQrToken}
-                  size={200}
-                  burned={myRecord.status === "Present_QR" || myRecord.status === "Present_Manual"}
-                  cancelled={myRecord.status === "Absent_Unauthorized"}
-                  burnedLabel={
-                    myRecord.status === "Absent_Unauthorized"
-                      ? lang === "ar"
-                        ? "غائب"
-                        : "ABSENT"
-                      : lang === "ar"
-                      ? "تم التسجيل"
-                      : "CHECKED IN"
-                  }
-                />
-              </div>
-              <div className="font-mono text-xs font-bold text-[#1a234e]">{myRecord.tempQrToken}</div>
-              <div className="text-xs text-slate-500">
-                {myRecord.status === "NotMarked"
-                  ? lang === "ar"
-                    ? "اعرض الرمز لمشرف المبنى"
-                    : "Show to your building supervisor"
-                  : myRecord.status === "Absent_Unauthorized"
-                  ? lang === "ar"
-                    ? "تم تسجيل غياب"
-                    : "Marked absent"
-                  : lang === "ar"
-                  ? "تم تسجيل حضورك"
-                  : "You're checked in"}
-              </div>
-            </>
-          ) : (
-            <div className="py-10 flex flex-col items-center gap-2 text-sm text-emerald-700 font-semibold">
-              <CheckCircle2 className="w-10 h-10" />
-              <span>{lang === "ar" ? "في إجازة معتمدة" : "On approved leave"}</span>
+          {!latestSession ? (
+            <div className="py-12 text-xs text-slate-400">
+              {lang === "ar" ? "لا توجد جلسة تمام ليلي مفتوحة حالياً" : "No nightly roll call open right now"}
             </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 font-mono">{latestSession.sessionDate}</span>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                    latestSession.status === "Open"
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {latestSession.status === "Open" ? (lang === "ar" ? "مفتوحة" : "Open") : lang === "ar" ? "مغلقة" : "Closed"}
+                </span>
+              </div>
+
+              {myRecord?.tempQrToken ? (
+                <>
+                  <div className="flex justify-center">
+                    <QrCodeVisual
+                      token={myRecord.tempQrToken}
+                      size={200}
+                      burned={myRecord.status === "Present_QR" || myRecord.status === "Present_Manual"}
+                      cancelled={myRecord.status === "Absent_Unauthorized"}
+                      burnedLabel={
+                        myRecord.status === "Absent_Unauthorized"
+                          ? lang === "ar"
+                            ? "غائب"
+                            : "ABSENT"
+                          : lang === "ar"
+                          ? "تم التسجيل"
+                          : "CHECKED IN"
+                      }
+                    />
+                  </div>
+                  <div className="font-mono text-xs font-bold text-[#1a234e]">{myRecord.tempQrToken}</div>
+                </>
+              ) : (
+                <div className="py-10 flex flex-col items-center gap-2 text-sm text-emerald-700 font-semibold">
+                  <CheckCircle2 className="w-10 h-10" />
+                  <span>{lang === "ar" ? "في إجازة معتمدة" : "On approved leave"}</span>
+                </div>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -154,10 +149,9 @@ export const StudentAttendanceLeavesView: React.FC = () => {
         </div>
       )}
 
-      {/* Clean Request Leave Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#e5e9f2] max-w-sm w-full p-6 shadow-xl">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-slate-900">{lang === "ar" ? "طلب إجازة مبيت" : "Request Leave"}</h3>
               <button type="button" onClick={() => setModalOpen(false)} className="p-1 text-slate-400">
@@ -189,22 +183,15 @@ export const StudentAttendanceLeavesView: React.FC = () => {
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  {lang === "ar" ? "السبب" : "Reason"}
-                </label>
-                <input
-                  type="text"
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder={lang === "ar" ? "مثال: سفر عائلي" : "e.g., Family visit"}
-                  className="w-full px-3 py-2 rounded-xl border border-[#e5e9f2] text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-[#1e2a63] text-white text-sm font-bold cursor-pointer"
-              >
+              <input
+                required
+                type="text"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder={lang === "ar" ? "السبب" : "Reason"}
+                className="w-full px-3 py-2 rounded-xl border border-[#e5e9f2] text-sm"
+              />
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#1e2a63] text-white text-sm font-bold cursor-pointer">
                 {lang === "ar" ? "إرسال الطلب" : "Submit"}
               </button>
             </form>

@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from "react";
 import { Minus, Plus, QrCode, ShoppingBag } from "lucide-react";
 import { QrCodeVisual } from "../../components/QrCodeVisual";
-import { useShamel } from "../../store/ShamelContext";
+import { getTomorrowDate, useShamel } from "../../store/ShamelContext";
 
 export const StudentMealsView: React.FC = () => {
   const { currentUser, students, menuComponents, mealBookings, lang, t, bookDailyMeal } = useShamel();
-  const student = students.find((s) => s.id === currentUser?.studentId) ?? students[0];
-  const booking = mealBookings.find((b) => b.studentId === student.id && b.bookingDate === "2026-12-29");
+  const student = students.find((s) => s.id === currentUser?.studentId);
+  if (!student) return null;
+
+  const tomorrow = getTomorrowDate();
+  const booking = mealBookings.find((b) => b.studentId === student.id && b.bookingDate === tomorrow);
 
   const [tab, setTab] = useState<"pass" | "order">(booking ? "pass" : "order");
   const [quantities, setQuantities] = useState<Record<string, number>>(() => {
@@ -15,9 +18,6 @@ export const StudentMealsView: React.FC = () => {
       booking.items.forEach((it) => {
         map[it.componentId] = it.quantity;
       });
-    } else {
-      map["cmp-fava"] = 1;
-      map["cmp-chicken"] = 1;
     }
     return map;
   });
@@ -42,6 +42,7 @@ export const StudentMealsView: React.FC = () => {
   const handleConfirm = () => {
     const res = bookDailyMeal(
       student.id,
+      tomorrow,
       selectedItems.map((x) => ({
         componentId: x.component.id,
         quantity: x.quantity,
@@ -53,14 +54,13 @@ export const StudentMealsView: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Segmented Tabs + Wallet Pill */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex bg-white border border-[#e5e9f2] rounded-xl p-1">
           <button
             type="button"
             onClick={() => setTab("pass")}
             className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer ${
-              tab === "pass" ? "bg-[#1a234e] text-white" : "text-slate-600 hover:text-slate-900"
+              tab === "pass" ? "bg-[#1a234e] text-white" : "text-slate-600"
             }`}
           >
             <QrCode className="w-3.5 h-3.5" />
@@ -70,7 +70,7 @@ export const StudentMealsView: React.FC = () => {
             type="button"
             onClick={() => setTab("order")}
             className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 cursor-pointer ${
-              tab === "order" ? "bg-[#1a234e] text-white" : "text-slate-600 hover:text-slate-900"
+              tab === "order" ? "bg-[#1a234e] text-white" : "text-slate-600"
             }`}
           >
             <ShoppingBag className="w-3.5 h-3.5" />
@@ -79,17 +79,16 @@ export const StudentMealsView: React.FC = () => {
         </div>
 
         <div className="px-3.5 py-2 rounded-xl bg-white border border-[#e5e9f2] text-xs font-bold text-[#1a234e]">
-          {student.pointsBalance.toLocaleString()} {lang === "ar" ? "نقطة متاحة" : "pts available"}
+          {student.pointsBalance.toLocaleString()} {lang === "ar" ? "نقطة" : "pts"}
         </div>
       </div>
 
       {tab === "pass" ? (
-        /* Focused Single-Pass QR View */
         <div className="max-w-md mx-auto bg-white rounded-3xl border border-[#e5e9f2] p-6 text-center space-y-5 shadow-xs">
           {booking ? (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500">29 Dec 2026</span>
+                <span className="text-xs font-bold text-slate-500 font-mono">{booking.bookingDate}</span>
                 <span
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
                     booking.status === "Confirmed"
@@ -174,8 +173,11 @@ export const StudentMealsView: React.FC = () => {
             </div>
           )}
         </div>
+      ) : menuComponents.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-xs text-slate-400">
+          {lang === "ar" ? "لم تقم الإدارة بإضافة قائمة طعام بعد" : "No menu items available yet"}
+        </div>
       ) : (
-        /* Clean Food Picker + Sticky Checkout Bar */
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {menuComponents.map((cmp) => {
@@ -200,7 +202,7 @@ export const StudentMealsView: React.FC = () => {
                       type="button"
                       onClick={() => adjust(cmp.id, -1)}
                       disabled={qty === 0 || booking?.status === "Consumed"}
-                      className="w-8 h-8 rounded-xl border border-[#e5e9f2] bg-white hover:bg-slate-50 disabled:opacity-35 flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-xl border border-[#e5e9f2] bg-white disabled:opacity-35 flex items-center justify-center cursor-pointer"
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -221,7 +223,7 @@ export const StudentMealsView: React.FC = () => {
 
           <div className="sticky bottom-4 bg-[#1a234e] text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-lg">
             <div>
-              <div className="text-xs text-indigo-200">{lang === "ar" ? "الإجمالي" : "Total"}</div>
+              <div className="text-xs text-indigo-200">{tomorrow}</div>
               <div className="text-xl font-extrabold">
                 {totalPoints} {lang === "ar" ? "نقطة" : "pts"}
               </div>

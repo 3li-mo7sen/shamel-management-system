@@ -33,65 +33,78 @@ export const CafeteriaRecordsView: React.FC = () => {
           }`}
         >
           <ClipboardList className="w-3.5 h-3.5" />
-          {lang === "ar" ? "سجل اليوم" : "Today's Orders"}
+          {lang === "ar" ? "سجل الطلبات" : "Orders"}
         </button>
       </div>
 
       {tab === "kitchen" ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {kitchenTotals.map(({ cmp, count }) => (
-            <div key={cmp.id} className="bg-white rounded-2xl border border-[#e5e9f2] p-5 flex items-center justify-between">
-              <div>
-                <div className="font-bold text-sm text-slate-900">{t(cmp.name)}</div>
-                <div className="text-xs text-slate-500 mt-1">
-                  {count * cmp.ingredientQty} {t(cmp.ingredientUnit)}
-                </div>
-              </div>
-              <div className="text-3xl font-extrabold text-[#1a234e]">{count}</div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-[#e5e9f2] divide-y divide-slate-100">
-          {mealBookings.map((bk) => {
-            const stu = students.find((s) => s.id === bk.studentId);
-            return (
-              <div key={bk.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+        kitchenTotals.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-400">
+            {lang === "ar" ? "لا توجد أصناف مضافة في قائمة الطعام" : "No menu items configured yet"}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {kitchenTotals.map(({ cmp, count }) => (
+              <div key={cmp.id} className="bg-white rounded-2xl border border-[#e5e9f2] p-5 flex items-center justify-between">
                 <div>
-                  <div className="text-sm font-bold text-slate-900">{stu ? t(stu.fullName) : bk.studentId}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {bk.items
-                      .map((i) => {
-                        const c = menuComponents.find((x) => x.id === i.componentId);
-                        return `${i.quantity}× ${c ? t(c.name) : i.componentId}`;
-                      })
-                      .join(" · ")}
+                  <div className="font-bold text-sm text-slate-900">{t(cmp.name)}</div>
+                  <div className="text-xs text-slate-500 mt-1">
+                    {count * cmp.ingredientQty} {t(cmp.ingredientUnit)}
                   </div>
                 </div>
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-bold ${
-                    bk.status === "Confirmed"
-                      ? "bg-indigo-50 text-[#1a234e]"
-                      : bk.status === "Consumed"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-red-50 text-red-700"
-                  }`}
-                >
-                  {bk.status === "Confirmed"
-                    ? lang === "ar"
-                      ? "محجوز"
-                      : "Confirmed"
-                    : bk.status === "Consumed"
-                    ? lang === "ar"
-                      ? "تم الصرف"
-                      : "Served"
-                    : lang === "ar"
-                    ? "ملغى"
-                    : "Cancelled"}
-                </span>
+                <div className="text-3xl font-extrabold text-[#1a234e]">{count}</div>
               </div>
-            );
-          })}
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="bg-white rounded-2xl border border-[#e5e9f2] divide-y divide-slate-100">
+          {mealBookings.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-400">
+              {lang === "ar" ? "لا توجد طلبات وجبات بعد" : "No meal bookings yet"}
+            </div>
+          ) : (
+            mealBookings.map((bk) => {
+              const stu = students.find((s) => s.id === bk.studentId);
+              return (
+                <div key={bk.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{stu ? t(stu.fullName) : bk.studentId}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {bk.bookingDate} ·{" "}
+                      {bk.items
+                        .map((i) => {
+                          const c = menuComponents.find((x) => x.id === i.componentId);
+                          return `${i.quantity}× ${c ? t(c.name) : i.componentId}`;
+                        })
+                        .join(" · ")}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-bold ${
+                      bk.status === "Confirmed"
+                        ? "bg-indigo-50 text-[#1a234e]"
+                        : bk.status === "Consumed"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-red-50 text-red-700"
+                    }`}
+                  >
+                    {bk.status === "Confirmed"
+                      ? lang === "ar"
+                        ? "محجوز"
+                        : "Confirmed"
+                      : bk.status === "Consumed"
+                      ? lang === "ar"
+                        ? "تم الصرف"
+                        : "Served"
+                      : lang === "ar"
+                      ? "ملغى"
+                      : "Cancelled"}
+                  </span>
+                </div>
+              );
+            })
+          )}
         </div>
       )}
     </div>

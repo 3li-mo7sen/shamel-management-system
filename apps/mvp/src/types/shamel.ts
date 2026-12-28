@@ -11,14 +11,16 @@ export interface UserAccount {
   id: string;
   usernameOrNid: string;
   email: string;
+  passwordHash: string;
   fullName: BilingualText;
   role: Role;
   isActive: boolean;
-  assignedBuildingId?: string; // for supervisor
-  canManageStudents?: boolean; // FR-03 / FR-04 delegation flag
-  studentId?: string; // for student
+  assignedBuildingId?: string;
+  canManageStudents?: boolean;
+  studentId?: string;
   avatarInitials: string;
   avatarBg: string;
+  createdAt: string;
 }
 
 export interface Building {
@@ -28,16 +30,8 @@ export interface Building {
   address: BilingualText;
   genderType: "M" | "F";
   walkMinutes: number;
-  baseMonthlyFee: number; // Base Fee (X) in EGP
-  mapPos: { x: number; y: number }; // percentage coordinates on interactive map
-  features: BilingualText[];
-}
-
-export interface ApartmentResidentSummary {
-  studentId: string;
-  name: BilingualText;
-  college: BilingualText;
-  academicLevel: BilingualText;
+  baseMonthlyFee: number;
+  createdAt: string;
 }
 
 export interface Apartment {
@@ -45,9 +39,8 @@ export interface Apartment {
   buildingId: string;
   floorNumber: number;
   apartmentNumber: string;
-  capacity: number; // total spots in apartment (NO room/bed breakdown)
+  capacity: number;
   occupiedStudentIds: string[];
-  monthlyFee: number;
 }
 
 export interface StudentProfile {
@@ -62,14 +55,15 @@ export interface StudentProfile {
   gender: "M" | "F";
   phone: string;
   email: string;
+  photoDataUrl?: string;
   governorate: BilingualText;
   city: BilingualText;
   distanceKm: number;
-  academicScore: number; // percentage or GPA-equivalent
+  academicScore: number;
   guardianName: BilingualText;
   guardianRelation: BilingualText;
   guardianPhone: string;
-  admissionStatus: "Pending" | "Accepted" | "Allocated" | "Waitlisted";
+  admissionStatus: "Accepted" | "Allocated";
   buildingId: string | null;
   apartmentId: string | null;
   pointsBalance: number;
@@ -82,20 +76,28 @@ export interface AdmissionApplicant {
   id: string;
   nationalId: string;
   fullName: BilingualText;
+  email: string;
+  phone: string;
+  gender: "M" | "F";
   studentType: "Freshman" | "Returning";
   college: BilingualText;
+  academicLevel: BilingualText;
   governorate: BilingualText;
+  city: BilingualText;
   distanceKm: number;
-  academicScore: number; // 0-100
+  academicScore: number;
   age: number;
   cleanBehavior: boolean;
+  guardianName: BilingualText;
+  guardianPhone: string;
+  photoDataUrl?: string;
   status: "Pending" | "Accepted" | "Rejected";
+  createdAt: string;
 }
 
 export interface MenuComponent {
   id: string;
   name: BilingualText;
-  unit: BilingualText;
   category: "morning" | "main" | "evening" | "drink";
   pointPrice: number;
   portionDesc: BilingualText;
@@ -118,11 +120,11 @@ export type MealBookingStatus =
 export interface DailyMealBooking {
   id: string;
   studentId: string;
-  bookingDate: string; // YYYY-MM-DD (tomorrow or today)
+  bookingDate: string;
   items: BookingItem[];
   totalPointsCost: number;
-  qrToken: string; // encrypted personal single-use token
-  backupCode: string; // 6-digit fallback code
+  qrToken: string;
+  backupCode: string;
   status: MealBookingStatus;
   createdAt: string;
   scannedAt?: string;
@@ -133,6 +135,7 @@ export interface DailyMealBooking {
 export interface LeavePermit {
   id: string;
   studentId: string;
+  buildingId: string | null;
   startDate: string;
   endDate: string;
   reason: BilingualText;
@@ -163,8 +166,8 @@ export interface AttendanceSession {
   buildingId: string;
   supervisorId: string;
   sessionDate: string;
-  status: "Idle" | "Open" | "Closed";
-  openedAt?: string;
+  status: "Open" | "Closed";
+  openedAt: string;
   closedAt?: string;
   records: AttendanceRecord[];
 }
@@ -172,6 +175,7 @@ export interface AttendanceSession {
 export interface AbsenceViolation {
   id: string;
   studentId: string;
+  buildingId: string;
   date: string;
   forfeitedPoints: number;
   notes: BilingualText;
@@ -189,7 +193,7 @@ export interface WalletLedgerEntry {
   id: string;
   studentId: string;
   txType: LedgerTxType;
-  pointsDelta: number; // positive or negative (0 for forfeit marker)
+  pointsDelta: number;
   balanceAfter: number;
   referenceId: string;
   notes: BilingualText;
@@ -199,11 +203,11 @@ export interface WalletLedgerEntry {
 export interface MonthlyInvoice {
   id: string;
   studentId: string;
-  billingMonth: string; // e.g., "2027-01"
+  billingMonth: string;
   baseFeeX: number;
   savedPointsCount: number;
-  savedPointsValueY: number; // 1 point = 0.5 EGP discount
-  netFee: number; // X - Y
+  savedPointsValueY: number;
+  netFee: number;
   fawryReferenceCode: string;
   paymentStatus: "Unpaid" | "Paid";
   dueDate: string;
@@ -219,7 +223,7 @@ export interface MaintenanceTicket {
   description: BilingualText;
   priority: "Normal" | "Urgent";
   status: "Pending" | "In Progress" | "Resolved";
-  hasPhoto: boolean;
+  photoDataUrl?: string;
   createdAt: string;
   resolvedAt?: string;
 }
@@ -227,10 +231,12 @@ export interface MaintenanceTicket {
 export interface DamageFine {
   id: string;
   studentId: string;
+  buildingId: string;
   apartmentNumber: string;
   description: BilingualText;
   amount: number;
   fawryReferenceCode: string;
+  photoDataUrl?: string;
   isPaid: boolean;
   issuedAt: string;
   paidAt?: string;
@@ -246,6 +252,7 @@ export interface ClearanceCertificate {
 
 export interface ReconciliationReport {
   sessionId: string;
+  buildingId: string;
   closedAt: string;
   excusedCancelledCount: number;
   excusedRefundedPoints: number;
@@ -259,4 +266,11 @@ export interface ReconciliationReport {
     points: number;
     bookingId: string;
   }[];
+}
+
+export interface SystemSettings {
+  monthlyPointsAllowance: number;
+  pointToEgpRate: number;
+  academicYear: string;
+  admissionOpen: boolean;
 }
