@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-26T04:30:00.000Z" agent="Shamel Architecture Generator" version="24.0.0">
+  <diagram id="shamel-arch-4-3" name="4.3 System Architecture">
+    <mxGraphModel dx="1200" dy="850" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="820" background="#FFFFFF">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="&lt;b&gt;Shamel Management System — System Architecture (Section 4.3)&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;fontFamily=Arial;fontSize=16;fontColor=#1E3A5F;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="980" height="30" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tier_pres" value="Presentation Tier — Responsive Bilingual Web Application (React SPA · Arabic RTL / English LTR)" style="swimlane;startSize=28;fillColor=#F8FAFC;strokeColor=#334155;fontFamily=Arial;fontSize=12;fontStyle=1;fontColor=#1E3A5F;html=1;rounded=0;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="48" width="980" height="118" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_student" value="&lt;b&gt;Student Web Portal&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Apply · Apartment Map · Meals&lt;br&gt;QR Codes · Leaves · Tickets&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_pres">
+          <mxGeometry x="20" y="42" width="220" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_sup" value="&lt;b&gt;Building Supervisor Portal&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Nightly QR Scan · Photo Check&lt;br&gt;Leave Permits · Year-End Inspection&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_pres">
+          <mxGeometry x="260" y="42" width="220" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_caf" value="&lt;b&gt;Cafeteria Staff Portal&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Single-Use Meal QR Scan&lt;br&gt;Custom Plate Items · Instant Serve&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_pres">
+          <mxGeometry x="500" y="42" width="220" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_admin" value="&lt;b&gt;Admin Dashboard&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Admissions · Menus · Reports&lt;br&gt;Finance · Violations · RBAC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_pres">
+          <mxGeometry x="740" y="42" width="220" height="62" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="api_gw" value="&lt;b&gt;ASP.NET Core Web API Gateway &amp;amp; Security Layer (.NET 8 LTS)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;HTTPS/TLS · REST JSON · ASP.NET Core Identity &amp;amp; JWT Bearer · Login-Only RBAC · Delegated Permissions · Rate Limiting&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="20" y="202" width="980" height="52" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tier_app" value="Application Tier — ASP.NET Core Modular Monolith (Planned Docker Container)" style="swimlane;startSize=28;fillColor=#F8FAFC;strokeColor=#334155;fontFamily=Arial;fontSize=12;fontStyle=1;fontColor=#1E3A5F;html=1;rounded=0;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="290" width="980" height="248" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_adm" value="&lt;b&gt;Admission &amp;amp; Allocation&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Al-Zahraa Priority · Batches&lt;br&gt;Building → Apartment Selection&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="20" y="46" width="220" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_caf" value="&lt;b&gt;Cafeteria &amp;amp; Points Wallet&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Single Daily Booking · Kitchen Totals&lt;br&gt;Net Monthly Fee = X − Y&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="260" y="46" width="220" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_att" value="&lt;b&gt;Nightly Attendance &amp;amp; Leaves&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Nightly QR Session · Photo Check&lt;br&gt;Leave Permits · Manual Fallback&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="500" y="46" width="220" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="m_mnt" value="&lt;b&gt;Maintenance &amp;amp; Clearance&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Photo Fault Tickets · Status Tracking&lt;br&gt;Damage Fines · Year-End Clearance&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="740" y="46" width="220" height="66" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="p_lock" value="&lt;b&gt;Concurrency Control&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Row-Level Update Locks&lt;br&gt;Zero Double-Booking&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="20" y="164" width="220" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_recon" value="&lt;b&gt;Auto-Reconciliation Engine&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Cancel Meal · Approved Refund&lt;br&gt;Unexcused Penalty &amp;amp; Violation&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="260" y="164" width="220" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_qr" value="&lt;b&gt;Cryptographic QR Engine&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Signed Time-Bound Tokens&lt;br&gt;Single-Use Instant Burn-on-Scan&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="500" y="164" width="220" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="p_jobs" value="&lt;b&gt;Hangfire Job Scheduler&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Deadline Auto-Assign · Cutoffs&lt;br&gt;Monthly Billing · Backups&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#1E3A5F;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_app">
+          <mxGeometry x="740" y="164" width="220" height="66" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="tier_data" value="Data Persistence &amp;amp; External Integration Tier" style="swimlane;startSize=28;fillColor=#F8FAFC;strokeColor=#334155;fontFamily=Arial;fontSize=12;fontStyle=1;fontColor=#1E3A5F;html=1;rounded=0;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="20" y="576" width="980" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_sql" value="&lt;b&gt;Microsoft SQL Server&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;EF Core · ACID Locks · Operational&lt;br&gt;Tables · Hangfire · Backups&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#F5F5F5;strokeColor=#334155;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_data">
+          <mxGeometry x="20" y="38" width="220" height="78" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_ledger" value="&lt;b&gt;Immutable Wallet Ledger&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Append-Only SQL Log · Idempotency&lt;br&gt;100% Net Monthly Fee (X − Y)&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#D5E8D4;strokeColor=#82B366;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_data">
+          <mxGeometry x="260" y="38" width="220" height="78" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_media" value="&lt;b&gt;Media &amp;amp; File Storage&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Official Verification Photos&lt;br&gt;Admission Docs · Fault Photos&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#F5F5F5;strokeColor=#334155;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_data">
+          <mxGeometry x="500" y="38" width="220" height="78" as="geometry"/>
+        </mxCell>
+        <mxCell id="d_fawry" value="&lt;b&gt;Fawry Pay API (External)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;Monthly Fee (X − Y) &amp;amp; Fine Codes&lt;br&gt;Cryptographically Signed Webhooks&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#334155;strokeWidth=1.5;fontFamily=Arial;fontSize=12;fontColor=#111827;" vertex="1" parent="tier_data">
+          <mxGeometry x="740" y="42" width="220" height="74" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="leg_box" value="&lt;b&gt;Legend:&lt;/b&gt;  ■ Core Portals &amp;amp; Modules (#DAE8FC)   |   ■ Security, Locking &amp;amp; Burn-QR (#FFF2CC)   |   ■ Reconciliation &amp;amp; Ledger (#D5E8D4)   |   ■ Data Stores &amp;amp; External (#F5F5F5)   |   ─── Sync REST/SQL   - - - Async Job / Webhook" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontFamily=Arial;fontSize=10;fontColor=#111827;align=center;" vertex="1" parent="1">
+          <mxGeometry x="20" y="720" width="980" height="34" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_student" target="api_gw" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_sup" target="api_gw" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_caf" target="api_gw" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_admin" target="api_gw" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="e5" value="REST API" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="api_gw" target="tier_app" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="e9" value="Row Lock" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="m_adm" target="p_lock" parent="tier_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" value="Update Totals" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;dashed=1;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_recon" target="m_caf" parent="tier_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" value="Meal QR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="m_caf" target="p_qr" parent="tier_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" value="On Close" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;dashed=1;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="m_att" target="p_recon" parent="tier_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e13" value="Temp QR" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="m_att" target="p_qr" parent="tier_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e14" value="Timers / Jobs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;dashed=1;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_jobs" target="m_mnt" parent="tier_app"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="e15" value="EF Core / ACID" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_lock" target="d_sql" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e16" value="Append-Only" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_recon" target="d_ledger" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e17" value="Photos / Docs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_qr" target="d_media" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e18" value="Signed Webhook" style="edgeStyle=orthogonalEdgeStyle;rounded=0;strokeWidth=1.5;strokeColor=#1F2937;dashed=1;startArrow=classic;endArrow=classic;jumpStyle=arc;jumpSize=8;fontFamily=Arial;fontSize=10;fontColor=#111827;html=1;" edge="1" source="p_jobs" target="d_fawry" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,26 @@
+# Shamel Management System — Local Development & Term 2 Stack Blueprint
+services:
+  mvp-web:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./apps/mvp:/app
+    ports:
+      - "5173:5173"
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+
+  # Term 2 Services (Enable in Sprint 1)
+  # sqlserver:
+  #   image: mcr.microsoft.com/mssql/server:2022-latest
+  #   environment:
+  #     ACCEPT_EULA: "Y"
+  #     MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+  #   ports:
+  #     - "1433:1433"
+  #
+  # api:
+  #   build: ./services/api
+  #   depends_on:
+  #     - sqlserver
+  #   ports:
+  #     - "8080:8080"
