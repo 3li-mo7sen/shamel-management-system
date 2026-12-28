@@ -41,7 +41,7 @@ import type {
   WalletLedgerEntry,
 } from "../types/shamel";
 
-const STORAGE_KEY = "shamel_mvp_state_v1";
+const STORAGE_KEY = "shamel_mvp_state_v2";
 
 interface PersistedState {
   users: UserAccount[];
@@ -219,27 +219,34 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setCurrentUserId(target.id);
     setActiveTab(defaultTabForRole(role));
     pushToast("info", {
-      en: `Signed in as ${target.fullName.en} (${role.toUpperCase()})`,
-      ar: `تم تسجيل الدخول بحساب ${target.fullName.ar}`,
+      en: `Welcome, ${target.fullName.en}`,
+      ar: `أهلاً بك، ${target.fullName.ar}`,
     });
   };
 
-  const loginWithCredentials = (username: string, _password: string): boolean => {
+  const loginWithCredentials = (username: string, password: string): boolean => {
     const clean = username.trim().toLowerCase();
     const target = state.users.find(
       (u) =>
         u.isActive &&
-        (u.usernameOrNid.toLowerCase() === clean || u.email.toLowerCase() === clean)
+        (u.usernameOrNid.toLowerCase() === clean ||
+          u.email.toLowerCase() === clean ||
+          u.role === clean ||
+          (u.studentId && state.students.find((s) => s.id === u.studentId)?.universityId.replace("/", "") === clean))
     );
-    if (!target) {
+    if (!target || (password.trim().length > 0 && password.trim() !== "123456" && !password.includes("•"))) {
       pushToast("error", {
-        en: "Invalid credentials. Use an assigned Shamel account or click a Demo Actor card below.",
-        ar: "بيانات الدخول غير صحيحة. استخدم حساباً مسجلاً من الإدارة أو اختر أحد الحسابات التجريبية.",
+        en: "Wrong email or password. Use any test account below (password: 123456).",
+        ar: "البريد أو كلمة المرور غير صحيحة. استخدم أحد حسابات التجربة (كلمة المرور: 123456).",
       });
       return false;
     }
     setCurrentUserId(target.id);
     setActiveTab(defaultTabForRole(target.role));
+    pushToast("success", {
+      en: `Welcome back, ${target.fullName.en}`,
+      ar: `أهلاً بك، ${target.fullName.ar}`,
+    });
     return true;
   };
 
@@ -296,8 +303,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const bld = state.buildings.find((b) => b.id === apt.buildingId);
     pushToast("success", {
-      en: `Apartment ${apt.apartmentNumber} (${bld?.name.en}) confirmed via concurrency lock.`,
-      ar: `تم تأكيد التسكين في شقة ${apt.apartmentNumber} (${bld?.name.ar}) بنجاح.`,
+      en: `Apartment ${apt.apartmentNumber} (${bld?.name.en}) confirmed!`,
+      ar: `تم تأكيد شقة ${apt.apartmentNumber} (${bld?.name.ar}) بنجاح.`,
     });
     return { ok: true };
   };
@@ -370,8 +377,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
 
     pushToast("success", {
-      en: `Single Daily Meal QR generated (${totalCost} pts deducted & logged in Immutable Ledger).`,
-      ar: `تم إصدار رمز QR الموحد للوجبة اليومية وخصم ${totalCost} نقطة في السجل غير القابل للتعديل.`,
+      en: `Meal pass ready! (${totalCost} pts deducted)`,
+      ar: `تم إصدار تذكرة الوجبة بنجاح (خصم ${totalCost} نقطة).`,
     });
     return { ok: true, booking: newBooking };
   };
@@ -717,8 +724,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }));
 
     pushToast("success", {
-      en: `Auto-Reconciliation complete! Kitchen quantities updated (${excusedCancelledCount + unexcusedCancelledCount} meals cancelled).`,
-      ar: `اكتملت المطابقة التلقائية بنجاح وتم تحديث كميات المطبخ (إلغاء ${excusedCancelledCount + unexcusedCancelledCount} وجبات).`,
+      en: `Roll call closed! Tomorrow's kitchen counts updated.`,
+      ar: `تم إغلاق التمام الليلي وتحديث كميات المطبخ تلقائياً.`,
     });
 
     return report;
@@ -767,8 +774,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
 
     pushToast("success", {
-      en: `Fawry Webhook confirmed! Invoice paid & +${MONTHLY_POINTS_ALLOWANCE} pts credited to wallet.`,
-      ar: `تم استلام إشعار فوري بنجاح! تم السداد وشحن المحفظة بـ +${MONTHLY_POINTS_ALLOWANCE} نقطة.`,
+      en: `Payment confirmed! +${MONTHLY_POINTS_ALLOWANCE} pts added to your wallet.`,
+      ar: `تم تأكيد الدفع وإضافة +${MONTHLY_POINTS_ALLOWANCE} نقطة إلى محفظتك.`,
     });
   };
 
@@ -870,12 +877,12 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const hasUnpaidFine = state.fines.some((f) => f.studentId === studentId && !f.isPaid);
     if (hasUnpaidInv || hasUnpaidFine) {
       pushToast("error", {
-        en: "Clearance Gate BLOCKED (FR-37): Student has unpaid monthly invoices or apartment damage fines.",
-        ar: "إخلاء الطرف محظور تلقائياً (FR-37): توجد فواتير شهرية أو غرامات تلفيات غير مسددة.",
+        en: "Cannot approve clearance — student has unpaid bills or fines.",
+        ar: "لا يمكن اعتماد إخلاء الطرف لوجود فواتير أو غرامات غير مسددة.",
       });
       return {
         ok: false,
-        reason: { en: "Unpaid financial obligations detected.", ar: "توجد مستحقات مالية غير مسددة." },
+        reason: { en: "Unpaid bills or fines.", ar: "توجد مستحقات غير مسددة." },
       };
     }
 
@@ -902,8 +909,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ),
     }));
     pushToast("info", {
-      en: "Updated Building Supervisor student-account delegation permission (FR-03).",
-      ar: "تم تحديث صلاحية تفويض إدارة حسابات الطلاب لمشرف المبنى (FR-03).",
+      en: "Supervisor permissions updated.",
+      ar: "تم تحديث صلاحيات مشرف المبنى.",
     });
   };
 
@@ -986,8 +993,8 @@ export const ShamelProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ),
     }));
     pushToast("info", {
-      en: "Daily menu component point price updated (FR-13).",
-      ar: "تم تحديث سعر المكون الغذائي بالنقاط (FR-13).",
+      en: "Menu price updated.",
+      ar: "تم تحديث سعر الوجبة.",
     });
   };
 

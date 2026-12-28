@@ -15,11 +15,16 @@
 **Try the interactive First-Term MVP directly in your browser (Arabic RTL & English LTR):**  
 **[https://3li-mo7sen.github.io/shamel-management-system/](https://3li-mo7sen.github.io/shamel-management-system/)**
 
-The MVP implements all **4 RBAC portals** backed by an interactive client-side domain engine matching `FR-01` through `FR-37`:
-- **Student Portal:** Interactive 2-level `Building → Apartment` selection (no rooms/beds), Points Wallet & Single Daily Meal Booking with encrypted single-use QR, Nightly Attendance QR & Overnight Leave Permits, Fawry Monthly Net Fee (`Base Fee X − Saved Points Y`), Maintenance Tickets, and End-of-Year Clearance status.
-- **Building Supervisor Portal:** Nightly QR Attendance Session control, QR & Manual Visual Identity Verification, **Live Auto-Reconciliation Engine** (automatically cancels absent students' next-day meals, refunds excused leaves, forfeits unexcused points + logs violations, and recalculates kitchen prep totals), Leave Permit approval, Maintenance tracking, and End-of-Year Apartment Inspection & Damage Fines.
-- **Cafeteria Staff Portal:** Single Daily Meal QR Scanner with visual photo verification and one-time burn protection, plus Live Daily Meal Pickup & Kitchen Prep Quantities.
-- **Admin Portal:** Executive KPIs, Live Kitchen Preparation Aggregation, Al-Zahraa Admission Priority Ranking Engine, Login-Only RBAC & Supervisor Delegation management, Buildings/Apartments & Daily Menu administration, and Fawry Financial monitoring.
+### Ready Test Accounts (Password: `123456`)
+
+| Actor | Email | Password | Portal Capabilities |
+| :--- | :--- | :---: | :--- |
+| **Student** | `student@shamel.edu` | `123456` | Apartment selection, daily meal QR pass, nightly QR, leaves, Fawry bills, maintenance |
+| **Building Supervisor** | `supervisor@shamel.edu` | `123456` | Nightly QR roll call, auto-reconciliation summary, leaves, maintenance, clearance & fines |
+| **Cafeteria Staff** | `cafeteria@shamel.edu` | `123456` | Scan & serve daily meal QR passes, anti-fraud burn check, live kitchen prep totals |
+| **Admin** | `admin@shamel.edu` | `123456` | Executive dashboard, Al-Zahraa admission ranking, staff delegation, menu pricing & revenue |
+
+See [`docs/UX_DESIGN_GUIDELINES.md`](docs/UX_DESIGN_GUIDELINES.md) for our consumer-grade UX standards.
 
 ---
 

@@ -19,11 +19,13 @@ import type {
 export const POINT_TO_EGP_RATE = 0.5; // 1 saved point = 0.50 EGP discount on next month's invoice
 export const MONTHLY_POINTS_ALLOWANCE = 1800;
 
+export const DEMO_PASSWORD = "123456";
+
 export const INITIAL_USERS: UserAccount[] = [
   {
     id: "usr-student-1",
-    usernameOrNid: "202311407",
-    email: "ali.mohsen@fci.luxor.edu.eg",
+    usernameOrNid: "student@shamel.edu",
+    email: "student@shamel.edu",
     fullName: { en: "Ali Mohsen", ar: "علي محسن" },
     role: "student",
     isActive: true,
@@ -33,8 +35,8 @@ export const INITIAL_USERS: UserAccount[] = [
   },
   {
     id: "usr-sup-1",
-    usernameOrNid: "sup.karnak",
-    email: "h.yasser@housing.luxor.edu.eg",
+    usernameOrNid: "supervisor@shamel.edu",
+    email: "supervisor@shamel.edu",
     fullName: { en: "Hussein Yasser", ar: "حسين ياسر" },
     role: "supervisor",
     isActive: true,
@@ -45,8 +47,8 @@ export const INITIAL_USERS: UserAccount[] = [
   },
   {
     id: "usr-caf-1",
-    usernameOrNid: "caf.main",
-    email: "m.talaat@cafeteria.luxor.edu.eg",
+    usernameOrNid: "cafeteria@shamel.edu",
+    email: "cafeteria@shamel.edu",
     fullName: { en: "Mariam Talaat", ar: "مريم طلعت" },
     role: "cafeteria",
     isActive: true,
@@ -55,8 +57,8 @@ export const INITIAL_USERS: UserAccount[] = [
   },
   {
     id: "usr-admin-1",
-    usernameOrNid: "admin.housing",
-    email: "f.ramadan@housing.luxor.edu.eg",
+    usernameOrNid: "admin@shamel.edu",
+    email: "admin@shamel.edu",
     fullName: { en: "Fadel Ramadan", ar: "فضل رمضان" },
     role: "admin",
     isActive: true,
